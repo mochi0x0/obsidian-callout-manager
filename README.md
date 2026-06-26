@@ -18,7 +18,7 @@
   插件会维护可用 Callout 列表。
 
 - **快速插入默认 Callout。**
-  默认命令会插入本地设置里的 Callout 类型。
+  默认命令会插入本地设置里的 Callout 类型，也可以自定义插入时标题行上下的空行数量。
 
 - **独立本地 ID。**
   插件 ID 是 `callout-manager-local`，请安装到 `.obsidian/plugins/callout-manager-local`。

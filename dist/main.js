@@ -3937,6 +3937,7 @@ var ManagePluginPane = class extends UIPane {
       btn.setButtonText("\u7BA1\u7406 Callout");
       btn.onClick(() => this.nav.open(new ManageCalloutsPane(plugin)));
     });
+    new import_obsidian24.Setting(containerEl).setHeading().setName("\u63D2\u5165\u6A21\u677F");
     new import_obsidian24.Setting(containerEl).setName("\u9ED8\u8BA4 Callout").setDesc("\u201C\u63D2\u5165\u9ED8\u8BA4 Callout\u201D \u547D\u4EE4\u4F1A\u4F7F\u7528\u8FD9\u91CC\u586B\u5199\u7684\u7C7B\u578B\uFF0C\u9ED8\u8BA4\u5FEB\u6377\u952E\u662F Ctrl/Cmd + Shift + C\u3002").addText((cmp) => {
       cmp.setValue(plugin.settings.defaultCallout).setPlaceholder("danger");
       cmp.inputEl.setAttribute("pattern", "^[a-z\\-]{1,}$");
@@ -3951,6 +3952,26 @@ var ManagePluginPane = class extends UIPane {
         plugin.saveSettings();
       });
     });
+    addBlankLineCountSetting(
+      containerEl,
+      "\u4E0A\u65B9\u7A7A\u884C\u6570",
+      "\u63D2\u5165\u65F6\u5728 Callout \u6807\u9898\u884C\u4E0A\u65B9\u81F3\u5C11\u4FDD\u7559\u7684\u7A7A\u767D\u884C\u6570\u91CF\uFF0C\u5DF2\u6709\u7A7A\u767D\u884C\u4E0D\u4F1A\u88AB\u5220\u9664\u3002",
+      plugin.settings.insertTemplate.blankLinesBefore,
+      (value) => {
+        plugin.settings.insertTemplate.blankLinesBefore = value;
+        plugin.saveSettings();
+      }
+    );
+    addBlankLineCountSetting(
+      containerEl,
+      "\u4E0B\u65B9\u6362\u884C\u6570",
+      "\u63D2\u5165 Callout \u6807\u9898\u884C\u540E\u8FFD\u52A0\u7684\u6362\u884C\u6570\u91CF\uFF1B2 \u7B49\u540C\u4E8E\u4E4B\u524D\u7684\u9ED8\u8BA4\u6548\u679C\u3002",
+      plugin.settings.insertTemplate.blankLinesAfter,
+      (value) => {
+        plugin.settings.insertTemplate.blankLinesAfter = value;
+        plugin.saveSettings();
+      }
+    );
     new import_obsidian24.Setting(containerEl).setHeading().setName("Callout \u68C0\u6D4B");
     new import_obsidian24.Setting(containerEl).setName("Obsidian").setDesc(
       (() => {
@@ -4055,11 +4076,43 @@ function withConfirm(callback) {
     callback(btn);
   };
 }
+function addBlankLineCountSetting(containerEl, name, desc, value, onChange) {
+  new import_obsidian24.Setting(containerEl).setName(name).setDesc(desc).addText((cmp) => {
+    cmp.setValue(String(value));
+    cmp.inputEl.type = "number";
+    cmp.inputEl.min = "0";
+    cmp.inputEl.max = "10";
+    cmp.inputEl.step = "1";
+    cmp.inputEl.inputMode = "numeric";
+    cmp.inputEl.required = true;
+    cmp.onChange((newValue) => {
+      const count = parseBlankLineCount(newValue);
+      cmp.inputEl.classList.toggle("mod-error", count == null);
+      if (count == null)
+        return;
+      onChange(count);
+    });
+  });
+}
+function parseBlankLineCount(value) {
+  if (value.trim() === "") {
+    return null;
+  }
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0 || count > 10) {
+    return null;
+  }
+  return count;
+}
 
 // src/settings.ts
 function defaultSettings() {
   return {
     defaultCallout: "danger",
+    insertTemplate: {
+      blankLinesBefore: 1,
+      blankLinesAfter: 2
+    },
     callouts: {
       custom: [],
       settings: {}
@@ -4072,15 +4125,35 @@ function defaultSettings() {
   };
 }
 function migrateSettings(into, from) {
+  const defaultInsertTemplate = { ...into.insertTemplate };
   const merged = Object.assign(into, {
     ...from,
+    insertTemplate: {
+      ...into.insertTemplate,
+      ...from?.insertTemplate ?? {}
+    },
     calloutDetection: {
       ...into.calloutDetection,
       ...from?.calloutDetection ?? {}
     }
   });
+  merged.insertTemplate.blankLinesBefore = normalizeBlankLineCount(
+    merged.insertTemplate.blankLinesBefore,
+    defaultInsertTemplate.blankLinesBefore
+  );
+  merged.insertTemplate.blankLinesAfter = normalizeBlankLineCount(
+    merged.insertTemplate.blankLinesAfter,
+    defaultInsertTemplate.blankLinesAfter
+  );
   delete merged.calloutDetection.obsidianFallbackForced;
   return merged;
+}
+function normalizeBlankLineCount(value, fallback) {
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0 || count > 10) {
+    return fallback;
+  }
+  return count;
 }
 
 // src/main.ts
@@ -4164,7 +4237,7 @@ var CalloutManagerPlugin = class extends import_obsidian25.Plugin {
     const cursor = editor.getCursor();
     const calloutHeader = `> [!${id}] `;
     const prefix = this.getCalloutTemplatePrefix(editor, cursor);
-    const suffix = "\n\n";
+    const suffix = "\n".repeat(this.settings.insertTemplate.blankLinesAfter);
     const lineOffset = prefix.split("\n").length - 1;
     editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, cursor);
     editor.setCursor(
@@ -4174,13 +4247,23 @@ var CalloutManagerPlugin = class extends import_obsidian25.Plugin {
     return true;
   }
   getCalloutTemplatePrefix(editor, cursor) {
+    const blankLinesBefore = this.settings.insertTemplate.blankLinesBefore;
     const currentLine = editor.getLine(cursor.line);
     if (currentLine.trim().length === 0) {
-      if (cursor.line === 0)
-        return "";
-      return editor.getLine(cursor.line - 1).trim().length === 0 ? "" : "\n";
+      const existingBlankLinesBefore = this.countBlankLinesBefore(editor, cursor.line);
+      return "\n".repeat(Math.max(0, blankLinesBefore - existingBlankLinesBefore));
     }
-    return "\n\n";
+    return "\n".repeat(blankLinesBefore + 1);
+  }
+  countBlankLinesBefore(editor, line) {
+    let count = 0;
+    for (let currentLine = line - 1; currentLine >= 0; currentLine--) {
+      if (editor.getLine(currentLine).trim().length !== 0) {
+        break;
+      }
+      count++;
+    }
+    return count;
   }
   async loadSettings() {
     this.settings = migrateSettings(defaultSettings(), await this.loadData());

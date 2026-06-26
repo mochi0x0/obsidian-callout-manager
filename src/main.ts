@@ -137,7 +137,7 @@ export default class CalloutManagerPlugin extends Plugin {
 		const cursor = editor.getCursor();
 		const calloutHeader = `> [!${id}] `;
 		const prefix = this.getCalloutTemplatePrefix(editor, cursor);
-		const suffix = '\n\n';
+		const suffix = '\n'.repeat(this.settings.insertTemplate.blankLinesAfter);
 		const lineOffset = prefix.split('\n').length - 1;
 
 		editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, cursor);
@@ -150,14 +150,29 @@ export default class CalloutManagerPlugin extends Plugin {
 	}
 
 	private getCalloutTemplatePrefix(editor: Editor, cursor: EditorPosition): string {
+		const blankLinesBefore = this.settings.insertTemplate.blankLinesBefore;
 		const currentLine = editor.getLine(cursor.line);
 
 		if (currentLine.trim().length === 0) {
-			if (cursor.line === 0) return '';
-			return editor.getLine(cursor.line - 1).trim().length === 0 ? '' : '\n';
+			const existingBlankLinesBefore = this.countBlankLinesBefore(editor, cursor.line);
+			return '\n'.repeat(Math.max(0, blankLinesBefore - existingBlankLinesBefore));
 		}
 
-		return '\n\n';
+		return '\n'.repeat(blankLinesBefore + 1);
+	}
+
+	private countBlankLinesBefore(editor: Editor, line: number): number {
+		let count = 0;
+
+		for (let currentLine = line - 1; currentLine >= 0; currentLine--) {
+			if (editor.getLine(currentLine).trim().length !== 0) {
+				break;
+			}
+
+			count++;
+		}
+
+		return count;
 	}
 
 	async loadSettings() {

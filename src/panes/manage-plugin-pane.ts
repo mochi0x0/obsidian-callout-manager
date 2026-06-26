@@ -33,6 +33,8 @@ export class ManagePluginPane extends UIPane {
 				btn.onClick(() => this.nav.open(new ManageCalloutsPane(plugin)));
 			});
 
+		new Setting(containerEl).setHeading().setName('插入模板');
+
 		new Setting(containerEl)
 			.setName('默认 Callout')
 			.setDesc('“插入默认 Callout” 命令会使用这里填写的类型，默认快捷键是 Ctrl/Cmd + Shift + C。')
@@ -50,6 +52,28 @@ export class ManagePluginPane extends UIPane {
 					plugin.saveSettings();
 				});
 			});
+
+		addBlankLineCountSetting(
+			containerEl,
+			'上方空行数',
+			'插入时在 Callout 标题行上方至少保留的空白行数量，已有空白行不会被删除。',
+			plugin.settings.insertTemplate.blankLinesBefore,
+			(value) => {
+				plugin.settings.insertTemplate.blankLinesBefore = value;
+				plugin.saveSettings();
+			},
+		);
+
+		addBlankLineCountSetting(
+			containerEl,
+			'下方换行数',
+			'插入 Callout 标题行后追加的换行数量；2 等同于之前的默认效果。',
+			plugin.settings.insertTemplate.blankLinesAfter,
+			(value) => {
+				plugin.settings.insertTemplate.blankLinesAfter = value;
+				plugin.saveSettings();
+			},
+		);
 
 		// -----------------------------------------------------------------------------------------------------
 		// Section: Callout Detection
@@ -225,6 +249,48 @@ function withConfirm(callback: (btn: ButtonComponent) => any): (btn: ButtonCompo
 		// Call the callback.
 		callback(btn);
 	};
+}
+
+function addBlankLineCountSetting(
+	containerEl: HTMLElement,
+	name: string,
+	desc: string,
+	value: number,
+	onChange: (value: number) => void,
+): void {
+	new Setting(containerEl)
+		.setName(name)
+		.setDesc(desc)
+		.addText((cmp) => {
+			cmp.setValue(String(value));
+			cmp.inputEl.type = 'number';
+			cmp.inputEl.min = '0';
+			cmp.inputEl.max = '10';
+			cmp.inputEl.step = '1';
+			cmp.inputEl.inputMode = 'numeric';
+			cmp.inputEl.required = true;
+
+			cmp.onChange((newValue) => {
+				const count = parseBlankLineCount(newValue);
+				cmp.inputEl.classList.toggle('mod-error', count == null);
+				if (count == null) return;
+
+				onChange(count);
+			});
+		});
+}
+
+function parseBlankLineCount(value: string): number | null {
+	if (value.trim() === '') {
+		return null;
+	}
+
+	const count = Number(value);
+	if (!Number.isInteger(count) || count < 0 || count > 10) {
+		return null;
+	}
+
+	return count;
 }
 
 declare const STYLES: `
