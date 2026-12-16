@@ -70,7 +70,7 @@ export class UIPaneLayers {
 	 * Pops the active pane off the stack.
 	 * The active pane will be destroyed, and the one underneath it will be restored.
 	 *
-	 * @param pane The pane to push.
+	 * @param options Options controlling pop behavior.
 	 */
 	public pop(options?: { cancelled?: boolean; noDisplay?: boolean }): UIPane | undefined {
 		if (this.activePane === undefined) {
@@ -98,11 +98,16 @@ export class UIPaneLayers {
 		if (newPane !== undefined) {
 			this.activePane = newPane.pane;
 			this.setPaneVariables(newPane.pane, true);
-			newPane.pane.restoreState(newPane.state);
 			if (!noDisplay) {
+				newPane.pane.restoreState(newPane.state);
 				this.doDisplay(true);
 				this.scrollEl.scrollTo(newPane.scroll);
 			}
+		} else if (!noDisplay) {
+			this.titleEl.empty();
+			this.navEl.empty();
+			this.controlsEl.empty();
+			this.closeParent();
 		}
 
 		return oldPane as unknown as UIPane;
@@ -111,8 +116,6 @@ export class UIPaneLayers {
 	/**
 	 * Removes all panes off the stack.
 	 * All panes will be destroyed.
-	 *
-	 * @param pane The pane to push.
 	 */
 	public clear(options?: Parameters<UIPaneLayers['pop']>[0]): UIPane[] {
 		const removed: UIPane[] = [];
@@ -144,11 +147,26 @@ export class UIPaneLayers {
 			oldTop.onClose(false);
 		}
 
+		if (pane === undefined) {
+			this.activePane = undefined;
+			this.titleEl.empty();
+			this.navEl.empty();
+			this.controlsEl.empty();
+			this.containerEl.empty();
+			return;
+		}
+
+		const activeEl = this.containerEl.ownerDocument?.activeElement as HTMLElement | null;
+		if (activeEl != null && this.containerEl.contains(activeEl) && typeof activeEl.blur === 'function') {
+			activeEl.blur();
+		}
+
 		// Prepare the new top layer.
 		const newPane = (this.activePane = pane as unknown as UIPane_FRIEND);
 		this.setPaneVariables(newPane, true);
 		newPane.onReady();
 		this.doDisplay(true);
+		this.scrollEl.scrollTo({ top: 0, left: 0 });
 	}
 
 	protected doDisplay(renderControls: boolean): void {

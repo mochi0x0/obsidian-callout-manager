@@ -50,6 +50,8 @@ export class ManageCalloutsPane extends UIPane {
 	}
 
 	protected doSearch(query: string): void {
+		this.searchQuery = query;
+		this.searchErrorQuery.textContent = query;
 		try {
 			this.callouts = this.searchFn(query);
 			this.setSearchError?.(false);
@@ -100,7 +102,7 @@ export class ManageCalloutsPane extends UIPane {
 		// Insert the selected callout.
 		else if (action === 'insert') {
 			if (this.plugin.insertCalloutTemplate(id)) {
-				closeSettings(this.plugin.app)
+				closeSettings(this.plugin.app);
 			}
 		}
 	}
@@ -168,12 +170,12 @@ export class ManageCalloutsPane extends UIPane {
 }
 
 function createPreviewFactory(viewOnly: boolean): (callout: Callout) => HTMLElement {
+	const editLabel = viewOnly ? '查看 Callout' : '编辑 Callout';
 	const editButtonContent =
-		(viewOnly ? getIcon('lucide-view') : getIcon('lucide-edit')) ?? document.createTextNode('编辑 Callout');
+		(viewOnly ? getIcon('lucide-view') : getIcon('lucide-edit')) ?? document.createTextNode(editLabel);
 
-	const insertButtonContent =
-		(viewOnly ? getIcon('lucide-view') : getIcon('lucide-forward')) ??
-		document.createTextNode('插入 Callout');
+	const insertLabel = '插入 Callout';
+	const insertButtonContent = getIcon('lucide-forward') ?? document.createTextNode(insertLabel);
 
 	return (callout) => {
 		const frag = document.createDocumentFragment();
@@ -197,11 +199,13 @@ function createPreviewFactory(viewOnly: boolean): (callout: Callout) => HTMLElem
 
 		const editButton = calloutContainerEl.createEl('button');
 		editButton.setAttribute('data-callout-manager-action', 'edit');
+		editButton.setAttribute('aria-label', editLabel);
 		editButton.appendChild(editButtonContent.cloneNode(true));
 
 		// Add the insert button to the container.
 		const insertButton = calloutContainerEl.createEl('button');
 		insertButton.setAttribute('data-callout-manager-action', 'insert');
+		insertButton.setAttribute('aria-label', insertLabel);
 		insertButton.appendChild(insertButtonContent.cloneNode(true));
 
 		// Return the preview container.
@@ -245,7 +249,7 @@ function createEmptySearchResultDiv(): { searchErrorDiv: HTMLElement; searchErro
 				el.createEl('code', { text: 'from:theme' });
 			});
 			el.createEl('li', { text: 'CSS 片段提供：' }, (el) => {
-				el.createEl('code', { text: 'from:my snippet' });
+				el.createEl('code', { text: 'snippet:my-snippet' });
 			});
 			el.createEl('li', { text: '自定义：' }, (el) => {
 				el.createEl('code', { text: 'from:custom' });

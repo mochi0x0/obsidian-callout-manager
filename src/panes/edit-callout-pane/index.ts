@@ -47,7 +47,7 @@ export class EditCalloutPane extends UIPane {
 		};
 
 		// Create the preview.
-		this.previewSection = new EditCalloutPanePreview(plugin, this.callout, false);
+		this.previewSection = new EditCalloutPanePreview(plugin, this.callout, viewOnly);
 		this.infoContainerEl = document.createElement('div');
 
 		// Create the misc editor.
@@ -137,7 +137,14 @@ export class EditCalloutPane extends UIPane {
 		this.renderInfoSection();
 		containerEl.appendChild(infoContainerEl);
 		containerEl.appendChild(miscEditorContainerEl);
-		containerEl.appendChild(appearanceEditorContainerEl);
+		if (!this.viewOnly) {
+			containerEl.appendChild(appearanceEditorContainerEl);
+		}
+	}
+
+	/** @override */
+	protected onClose(): void {
+		this.previewSection.unload();
 	}
 
 	/** @override */
@@ -146,14 +153,35 @@ export class EditCalloutPane extends UIPane {
 
 		// Delete button.
 		if (!this.viewOnly && callout.sources.length === 1 && callout.sources[0].type === 'custom') {
+			let deleteConfirmPending = false;
+			let resetConfirmTimer: number | undefined;
+			let btnRef!: ButtonComponent;
 			new ButtonComponent(controlsEl)
 				.setIcon('lucide-trash')
 				.setTooltip('删除 Callout')
 				.onClick(() => {
+					if (!deleteConfirmPending) {
+						deleteConfirmPending = true;
+						btnRef.setTooltip('再次点击确认删除');
+						btnRef.buttonEl.classList.add('is-confirming');
+						resetConfirmTimer = window.setTimeout(() => {
+							deleteConfirmPending = false;
+							btnRef.setTooltip('删除 Callout');
+							btnRef.buttonEl.classList.remove('is-confirming');
+						}, 3000);
+						return;
+					}
+
+					if (resetConfirmTimer != null) {
+						window.clearTimeout(resetConfirmTimer);
+					}
 					this.plugin.removeCustomCallout(callout.id);
 					this.nav.close();
 				})
-				.then(({ buttonEl }) => buttonEl.classList.add('clickable-icon', 'mod-warning'));
+				.then((btn) => {
+					btnRef = btn;
+					btn.buttonEl.classList.add('clickable-icon', 'mod-warning');
+				});
 		}
 	}
 
@@ -169,7 +197,7 @@ export class EditCalloutPane extends UIPane {
 	/**
 	 * Changes the styles of the preview that is displayed inside the callout.
 	 *
-	 * @param markdown The markdown to render.
+	 * @param settings The settings to use.
 	 */
 	public async changeSettings(settings: CalloutSettings): Promise<void> {
 		this.changeAppearanceEditor(determineAppearanceType(settings));
@@ -236,7 +264,7 @@ declare const STYLES: `
 
 	// The preview showing the complex callout setting JSON.
 	.calloutmanager-edit-callout-appearance-json pre {
-		border: rgba(var(--background-modifier-border)) 1px solid;
+		border: 1px solid var(--background-modifier-border);
 		border-radius: var(--callout-radius);
 		padding: var(--size-4-2);
 		background: var(--background-primary-alt);

@@ -121,7 +121,7 @@ declare const STYLES: `
 		color: var(--text-muted);
 	}
 
-	.calloutmanager-edit-callout--invalid-color {
+	.calloutmanager-edit-callout--color-invalid {
 		color: var(--text-error);
 	}
 

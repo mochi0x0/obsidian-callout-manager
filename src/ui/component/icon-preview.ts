@@ -70,7 +70,7 @@ declare const STYLES: `
 		left: 50%;
 		transform: translate(-50%, calc(-50% - 0.5em));
 
-		--icon-size: var(--calloutmanager-icon-picker-icon-size);
+		--icon-size: var(--calloutmanager-icon-preview-icon-size);
 	}
 
 	.calloutmanager-icon-preview--id {
@@ -82,6 +82,6 @@ declare const STYLES: `
 		word-break: break-word;
 		hyphens: manual;
 
-		font-size: var(--calloutmanager-icon-picker-id-size);
+		font-size: var(--calloutmanager-icon-preview-id-size);
 	}
 `;

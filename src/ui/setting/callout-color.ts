@@ -47,6 +47,7 @@ export class CalloutColorSetting extends Setting {
 			new ResetButtonComponent(this.controlEl).then((btn) => {
 				this.resetComponent = btn;
 				btn.onClick(() => {
+					if (this.isDefault) return;
 					this.onChanged?.(undefined);
 					this.setColor(undefined);
 				});

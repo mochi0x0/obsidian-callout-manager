@@ -170,6 +170,7 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 	protected readonly shadowHead: HTMLHeadElement;
 	protected readonly shadowHostEl: HTMLElement;
 	protected readonly shadowRoot: ShadowRoot;
+	private readonly resetStyleEl: HTMLStyleElement;
 
 	public readonly customStyleEl: HTMLStyleElement;
 
@@ -203,7 +204,7 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 		//
 		// This is so we can keep the selectors consistent between real Obsidian and our fake one, without
 		// having those elements affect the display of the callout itself.
-		shadowHead.createEl('style', { text: SHADOW_DOM_RESET_STYLES });
+		this.resetStyleEl = shadowHead.createEl('style', { text: SHADOW_DOM_RESET_STYLES });
 
 		// Add a custom style element.
 		this.customStyleEl = shadowHead.createEl('style', { attr: { 'data-custom-styles': 'true' } });
@@ -252,21 +253,27 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 	 * @param styleEls The new style elements to use. These will *not* be cloned.
 	 */
 	public updateStylesWith(styleEls: HTMLStyleElement[]): typeof this {
-		const { styleEls: oldStyleEls, customStyleEl } = this;
+		const { styleEls: oldStyleEls, resetStyleEl } = this;
 
 		// Replace the styles.
 		let i, end;
-		let lastNode = customStyleEl.previousSibling as HTMLElement;
+		let lastNode: HTMLElement | null = null;
 		for (i = 0, end = Math.min(styleEls.length, oldStyleEls.length); i < end; i++) {
 			const el = styleEls[i];
 			oldStyleEls[i].replaceWith(el);
+			oldStyleEls[i] = el;
 			lastNode = el;
 		}
 
 		// Add styles that didn't have anywhere to go.
 		for (end = styleEls.length; i < end; i++) {
 			const el = styleEls[i];
-			lastNode.insertAdjacentElement('afterend', el);
+			if (lastNode != null) {
+				lastNode.insertAdjacentElement('afterend', el);
+			} else {
+				resetStyleEl.insertAdjacentElement('beforebegin', el);
+			}
+			lastNode = el;
 			oldStyleEls.push(el);
 		}
 

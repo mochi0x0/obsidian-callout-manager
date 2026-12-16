@@ -142,7 +142,7 @@ function determineNonComplexAppearanceType(
 	}
 
 	// Split color.
-	const colorDark = colorSchemeColor.dark ?? (colorSchemeColor.light as string);
-	const colorLight = colorSchemeColor.light ?? (colorSchemeColor.dark as string);
+	const colorDark = colorSchemeColor.dark ?? otherChangesColor;
+	const colorLight = colorSchemeColor.light ?? otherChangesColor;
 	return { type: 'per-scheme', colorDark, colorLight, otherChanges };
 }

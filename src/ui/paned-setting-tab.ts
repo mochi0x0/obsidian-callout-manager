@@ -33,6 +33,9 @@ export class UISettingTab extends PluginSettingTab {
 	public openWithPane(pane: UIPane) {
 		this.initLayer = pane;
 		openPluginSettings(this.plugin.app, this.plugin);
+		if (this.initLayer === pane && this.containerEl.isConnected) {
+			this.display();
+		}
 	}
 
 	/** @override */
@@ -63,6 +66,8 @@ export class UISettingTab extends PluginSettingTab {
 		// Create a close button, since the native one is covered.
 		const closeBtn = new ButtonComponent(controlsEl);
 		closeBtn.setIcon("lucide-x");
+		closeBtn.setTooltip("关闭");
+		closeBtn.buttonEl.setAttribute('aria-label', '关闭');
 		closeBtn.buttonEl.classList.add('modal-close-button');
 		closeBtn.buttonEl.classList.add('mod-raised');
 		closeBtn.buttonEl.classList.add('clickable-icon');
@@ -231,7 +236,7 @@ declare const STYLES: `
 	.calloutmanager-setting-tab-content {
 		flex: 1 1 auto;
 
-		body:not(.is-phone) {
+		body:not(.is-phone) & {
 			min-height: 100%;
 		}
 	}

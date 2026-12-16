@@ -33,6 +33,7 @@ export class CalloutIconSetting extends Setting {
 		// Create the setting archetype.
 		this.addButton((btn) => {
 			this.buttonComponent = btn;
+			btn.setTooltip('选择图标');
 			btn.onClick(() => {
 				getNav().open(
 					new SelectIconPane(plugin, '选择图标', {
@@ -49,6 +50,7 @@ export class CalloutIconSetting extends Setting {
 			new ResetButtonComponent(this.controlEl).then((btn) => {
 				this.resetComponent = btn;
 				btn.onClick(() => {
+					if (this.isDefault) return;
 					this.onChanged?.(undefined);
 					this.setIcon(undefined);
 				});

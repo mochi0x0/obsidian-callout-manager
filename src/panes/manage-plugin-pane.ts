@@ -1,4 +1,4 @@
-import { ButtonComponent, Setting } from 'obsidian';
+import { ButtonComponent, Component, Setting } from 'obsidian';
 
 import CalloutManagerPlugin from '&plugin';
 
@@ -12,6 +12,7 @@ import { ManageCalloutsPane } from './manage-callouts-pane';
 export class ManagePluginPane extends UIPane {
 	public readonly title = 'Callout Manager Local 设置';
 	private plugin: CalloutManagerPlugin;
+	private renderComponent: Component | null = null;
 
 	public constructor(plugin: CalloutManagerPlugin) {
 		super();
@@ -19,8 +20,17 @@ export class ManagePluginPane extends UIPane {
 	}
 
 	/** @override */
+	protected onClose(): void {
+		this.renderComponent?.unload();
+		this.renderComponent = null;
+	}
+
+	/** @override */
 	public display(): void {
 		const { containerEl, plugin } = this;
+		this.renderComponent?.unload();
+		const renderComponent = (this.renderComponent = new Component());
+		renderComponent.load();
 
 		// -----------------------------------------------------------------------------------------------------
 		// Navigation.
@@ -40,11 +50,9 @@ export class ManagePluginPane extends UIPane {
 			.setDesc('“插入默认 Callout” 命令会使用这里填写的类型，默认快捷键是 Ctrl/Cmd + Shift + C。')
 			.addText((cmp) => {
 				cmp.setValue(plugin.settings.defaultCallout).setPlaceholder('danger');
-				cmp.inputEl.setAttribute('pattern', '^[a-z\\-]{1,}$');
-				cmp.inputEl.setAttribute('required', 'required');
 				cmp.onChange((value) => {
 					const calloutId = value.trim().toLowerCase();
-					const valid = /^[a-z-]+$/.test(calloutId);
+					const valid = /^[a-z0-9][a-z0-9-]*$/.test(calloutId);
 					cmp.inputEl.classList.toggle('mod-error', !valid);
 					if (!valid) return;
 
@@ -138,16 +146,20 @@ export class ManagePluginPane extends UIPane {
 					.onClick(() => this.nav.open(new ChangelogPane(plugin)));
 			});
 
-		const latestChanges = getSections(this.root).get(this.plugin.manifest.version);
-		if (latestChanges != null) {
+		const latestChangesContainerEl = containerEl.createDiv();
+		void getSections(this.plugin.app, renderComponent).then((sections) => {
+			if (this.renderComponent !== renderComponent) return;
+			const latestChanges = sections.get(this.plugin.manifest.version);
+			if (latestChanges == null) return;
+
 			const desc = document.createDocumentFragment();
 			desc.appendChild(latestChanges.contentsEl);
 
-			new Setting(containerEl)
+			new Setting(latestChangesContainerEl)
 				.setDesc(desc)
 				.then((setting) => setting.controlEl.remove())
 				.then((setting) => setting.settingEl.classList.add('calloutmanager-latest-changes'));
-		}
+		});
 
 		// -----------------------------------------------------------------------------------------------------
 		// Section: Export
@@ -158,16 +170,26 @@ export class ManagePluginPane extends UIPane {
 			.setName('Callout 样式')
 			.setDesc('把自定义 Callout 和样式修改导出为 CSS。')
 			.addButton((btn) => {
+				let resetTimer: number | undefined;
 				btn.setButtonText('复制');
 				btn.onClick(async () => {
+					if (resetTimer != null) {
+						window.clearTimeout(resetTimer);
+					}
 					btn.setDisabled(true);
 
 					try {
-						await navigator.clipboard.writeText('/* Exported Styles from Callout Manager Local */\n' + this.plugin.cssApplier.css)
-						btn.setButtonText("已复制");
+						await navigator.clipboard.writeText(
+							'/* Exported Styles from Callout Manager Local */\n' + this.plugin.cssApplier.css,
+						);
+						btn.setButtonText('已复制');
 					} catch (ex) {
-						btn.setButtonText("复制失败");
+						btn.setButtonText('复制失败');
 					}
+
+					resetTimer = window.setTimeout(() => {
+						btn.setButtonText('复制').setDisabled(false);
+					}, 1500);
 				});
 			});
 
@@ -185,8 +207,10 @@ export class ManagePluginPane extends UIPane {
 						this.plugin.settings.callouts.settings = {};
 						this.plugin.saveSettings();
 
-						// Regenerate the callout styles.
+						// Regenerate the callout styles and invalidate resolved caches.
 						this.plugin.applyStyles();
+						this.plugin.callouts.invalidateAll();
+						this.plugin.api.emitEventForCalloutChange();
 						btn.setButtonText('重置').setDisabled(true);
 					});
 				}),

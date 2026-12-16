@@ -125,7 +125,6 @@ declare const STYLES: `
 		// Improve color picker UX on mobile.
 		body.is-phone & input[type='color']::-webkit-color-swatch {
 			border-radius: var(--button-radius);
-			border: #f00 2px solid;
 			border: 1px solid var(--checkbox-border-color);
 		}
 

@@ -22,17 +22,19 @@ export class CreateCalloutPane extends UIPane {
 		this.plugin = plugin;
 		this.validity = new ValiditySet(ValiditySet.AllValid);
 
-		const btnCreate = (this.btnCreate = document.createElement('button'));
-		btnCreate.textContent = '创建';
-		btnCreate.addEventListener('click', (evt) => {
+		const submit = () => {
 			if (!this.validity.valid) {
 				return;
 			}
 
-			const id = this.fieldIdComponent.getValue();
+			const id = this.fieldIdComponent.getValue().trim();
 			this.plugin.createCustomCallout(id);
 			this.nav.replace(new EditCalloutPane(this.plugin, id, false));
-		});
+		};
+
+		const btnCreate = (this.btnCreate = document.createElement('button'));
+		btnCreate.textContent = '创建';
+		btnCreate.addEventListener('click', submit);
 
 		this.fieldId = new Setting(document.createElement('div'))
 			.setHeading()
@@ -42,12 +44,28 @@ export class CreateCalloutPane extends UIPane {
 				this.fieldIdComponent = cmp;
 				cmp.setPlaceholder('my-awesome-callout');
 
+				const isUnusedId = this.validity.addSource('unused');
+				isUnusedId(true);
+				cmp.onChange((value) => {
+					const exists = this.plugin.callouts.has(value.trim());
+					isUnusedId(!exists);
+					cmp.inputEl.classList.toggle('invalid', exists);
+				});
+
+				cmp.inputEl.addEventListener('keydown', (evt) => {
+					if (evt.key === 'Enter') {
+						evt.preventDefault();
+						submit();
+					}
+				});
+
 				makeTextComponentValidateCalloutID(cmp, 'id', this.validity);
 			});
 
 		this.validity.onChange((valid) => {
 			this.btnCreate.disabled = !valid;
 		});
+		this.btnCreate.disabled = !this.validity.valid;
 	}
 
 	/** @override */
@@ -63,7 +81,7 @@ export function makeTextComponentValidateCalloutID(cmp: TextComponent, id: strin
 	cmp.then(({ inputEl }) => {
 		const update = vs.addSource(id);
 
-		inputEl.setAttribute('pattern', '^[a-z\\-]{1,}$');
+		inputEl.setAttribute('pattern', '^[a-z0-9][a-z0-9-]*$');
 		inputEl.setAttribute('required', 'required');
 		inputEl.addEventListener('change', onChange);
 		inputEl.addEventListener('input', onChange);

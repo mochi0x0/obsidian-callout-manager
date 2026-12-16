@@ -61,6 +61,7 @@ export class MiscEditor {
 
 				// Ensure the ID is not already in use.
 				const isUnusedId = validity.addSource('unused');
+				isUnusedId(false);
 				cmp.onChange((value) => {
 					const alreadyExists = plugin.callouts.has(value);
 					isUnusedId(!alreadyExists);

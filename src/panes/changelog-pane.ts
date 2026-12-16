@@ -1,3 +1,5 @@
+import { Component } from 'obsidian';
+
 import CalloutManagerPlugin from '&plugin';
 
 import { UIPane } from '&ui/pane';
@@ -10,17 +12,29 @@ import { getSections } from '../changelog';
 export class ChangelogPane extends UIPane {
 	public readonly title = '更新日志';
 	private readonly plugin: CalloutManagerPlugin;
+	private readonly renderComponent: Component;
 	private changelogEl: HTMLElement;
+	private closed = false;
 
 	public constructor(plugin: CalloutManagerPlugin) {
 		super();
 		this.plugin = plugin;
+		this.renderComponent = new Component();
+		this.renderComponent.load();
 
-		// Create the changelog element.
-		const sections = getSections(plugin);
 		const frag = document.createDocumentFragment();
 		this.changelogEl = frag.createDiv({ cls: 'calloutmanager-changelog' });
 
+		void this.loadSections();
+	}
+
+	private async loadSections(): Promise<void> {
+		const sections = await getSections(this.plugin.app, this.renderComponent);
+		if (this.closed) {
+			return;
+		}
+
+		this.changelogEl.empty();
 		Array.from(sections.values()).forEach(({ version, containerEl: el }) => {
 			this.changelogEl.appendChild(el);
 			if (version === this.plugin.manifest.version) {
@@ -35,6 +49,12 @@ export class ChangelogPane extends UIPane {
 		const { containerEl } = this;
 
 		containerEl.appendChild(this.changelogEl);
+	}
+
+	/** @override */
+	protected onClose(): void {
+		this.closed = true;
+		this.renderComponent.unload();
 	}
 }
 

@@ -68,16 +68,18 @@ export class SelectIconPane extends UIPane<void> {
 			{ id: a, searchId: aLC, searchResult: aSR },
 			{ id: b, searchId: bLC, searchResult: bSR },
 		) => {
+			if (aSR != null || bSR != null) {
+				const searchRank = (bSR?.score ?? 0) - (aSR?.score ?? 0);
+				if (searchRank !== 0) return searchRank;
+			}
+
 			const recency = (recentIcons.has(b) ? 1 : 0) - (recentIcons.has(a) ? 1 : 0);
 			const suggested = (usedIcons.has(b) ? 1 : 0) - (usedIcons.has(a) ? 1 : 0);
-			const searchRank = (bSR?.score ?? 0) - (aSR?.score ?? 0);
-
-			// Ranked.
-			const sum = recency + suggested + searchRank;
-			if (sum !== 0) return sum;
+			const priority = recency + suggested;
+			if (priority !== 0) return priority;
 
 			// Locale compare.
-			return bLC.localeCompare(aLC);
+			return aLC.localeCompare(bLC);
 		};
 	}
 
@@ -88,10 +90,11 @@ export class SelectIconPane extends UIPane<void> {
 	public search(query: string): void {
 		this.searchQuery = query;
 
-		if (query === '') {
+		const trimmed = query.trim();
+		if (trimmed === '') {
 			this.resetSearchResults();
 		} else {
-			const search = prepareFuzzySearch(query.trim().toLowerCase());
+			const search = prepareFuzzySearch(trimmed.toLowerCase());
 			this.calculateSearchResults((icon) => search(icon.searchId));
 		}
 
@@ -99,7 +102,7 @@ export class SelectIconPane extends UIPane<void> {
 	}
 
 	/**
-	 * Updatse the search results list.
+	 * Updates the search results list.
 	 * @param search The search function.
 	 */
 	protected calculateSearchResults(search: (icon: IconForSearch) => SearchResult | null): void {
@@ -117,16 +120,23 @@ export class SelectIconPane extends UIPane<void> {
 	 */
 	protected resetSearchResults(): void {
 		const { allIcons, previewLimit, usedIcons } = this;
+		for (const icon of allIcons) {
+			icon.searchResult = null;
+		}
+
+		const recentIconEntries = allIcons.filter((icon) => recentIcons.has(icon.id));
 		this.searchResults = Array.from(
 			new Set([
-				...allIcons.slice(0, previewLimit),
+				...recentIconEntries,
 				...Array.from(usedIcons.values()).slice(0, previewLimit),
+				...allIcons.slice(0, previewLimit),
 			]).values(),
 		);
 
-		// Sort.
-		this.searchResults.sort(this.compareIcons).slice(0, this.previewLimit);
-		this.previewLimitOverage = this.allIcons.length - this.searchResults.length;
+		// Sort and truncate to preview limit.
+		this.searchResults.sort(this.compareIcons);
+		this.searchResults = this.searchResults.slice(0, previewLimit);
+		this.previewLimitOverage = Math.max(0, this.allIcons.length - this.searchResults.length);
 	}
 
 	/** @override */

@@ -1,20 +1,20 @@
-import { Component, MarkdownRenderer } from 'obsidian';
+import { App, Component, MarkdownRenderer } from 'obsidian';
 
 import Changelog from '../CHANGELOG.md';
 
-interface ChangelogSection {
+export interface ChangelogSection {
 	version: string | undefined;
 	containerEl: HTMLDetailsElement;
 	titleEl: HTMLElement;
 	contentsEl: HTMLElement;
 }
 
-export function getSections(parent: Component): Map<string, ChangelogSection> {
+export async function getSections(app: App, parent: Component): Promise<Map<string, ChangelogSection>> {
 	const frag = document.createDocumentFragment();
 	const renderedEl = frag.createDiv();
 
 	// Render the markdown.
-	MarkdownRenderer.renderMarkdown(Changelog, renderedEl, '', parent);
+	await MarkdownRenderer.render(app, Changelog, renderedEl, '', parent);
 
 	// Extract the sections into details elements.
 	const sections = new Map<string, ChangelogSection>();

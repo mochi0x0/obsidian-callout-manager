@@ -11,25 +11,27 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 	/** @override */
 	public toSettings(): CalloutSettings {
 		const { otherChanges, colorDark, colorLight } = this.appearance;
+		const settings: CalloutSettings = [];
 
-		const forLight: CalloutSetting = {
-			condition: { colorScheme: 'light' },
-			changes: {
-				color: colorLight,
-			},
-		};
+		if (Object.keys(otherChanges).length > 0) {
+			settings.push({ changes: { ...otherChanges } });
+		}
 
-		const forDark: CalloutSetting = {
-			condition: { colorScheme: 'dark' },
-			changes: {
-				color: colorDark,
-			},
-		};
+		if (colorLight !== undefined) {
+			settings.push({
+				condition: { colorScheme: 'light' },
+				changes: { color: colorLight },
+			});
+		}
 
-		if (forLight.changes.color === undefined) delete forLight.changes.color;
-		if (forDark.changes.color === undefined) delete forDark.changes.color;
+		if (colorDark !== undefined) {
+			settings.push({
+				condition: { colorScheme: 'dark' },
+				changes: { color: colorDark },
+			});
+		}
 
-		return [{ changes: otherChanges }, forLight, forDark];
+		return settings;
 	}
 
 	protected setAppearanceOrChangeToUnified(appearance: PerSchemeAppearance): void {
@@ -45,7 +47,7 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 	}
 
 	public render() {
-		const { callout, containerEl, plugin, nav } = this;
+		const { callout, containerEl, plugin } = this;
 		const { colorDark, colorLight, otherChanges } = this.appearance;
 
 		new CalloutColorSetting(containerEl, callout)
@@ -60,7 +62,7 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 			.setColorString(colorLight)
 			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...this.appearance, colorLight: color }));
 
-		new CalloutIconSetting(containerEl, callout, plugin, () => nav)
+		new CalloutIconSetting(containerEl, callout, plugin, () => this.nav)
 			.setName('图标')
 			.setDesc('修改这个 Callout 的图标。')
 			.setIcon(otherChanges.icon)

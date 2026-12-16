@@ -22,6 +22,7 @@ export class EditCalloutPanePreview {
 
 	private previewMarkdown = 'Lorem ipsum dolor sit amet.';
 	private previewEditorEl: HTMLTextAreaElement | null = null;
+	private readonly renderComponent: Component;
 
 	private calloutHasIconReady: boolean;
 
@@ -29,6 +30,8 @@ export class EditCalloutPanePreview {
 		this.calloutHasIconReady = false;
 		this.calloutId = callout.id;
 		this.plugin = plugin;
+		this.renderComponent = new Component();
+		this.renderComponent.load();
 
 		// Create the callout preview.
 		const frag = document.createDocumentFragment();
@@ -93,7 +96,9 @@ export class EditCalloutPanePreview {
 			const view = this.sectionEl.ownerDocument.defaultView ?? window;
 			const rawIcon = view.getComputedStyle(calloutEl).getPropertyValue('--callout-icon').trim();
 			const icon = rawIcon.replace(/^["']|["']$/g, '').trim();
-			const iconSvg = getIcon(icon) ?? this.sectionEl.ownerDocument.createElement('svg');
+			const iconSvg =
+				getIcon(icon) ??
+				this.sectionEl.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
 
 			iconEl.empty();
 			iconEl.appendChild(iconSvg);
@@ -112,10 +117,14 @@ export class EditCalloutPanePreview {
 		contentEl.empty();
 
 		try {
-			await MarkdownRenderer.renderMarkdown(markdown, contentEl, '', undefined as unknown as Component);
+			await MarkdownRenderer.render(this.plugin.app, markdown, contentEl, '', this.renderComponent);
 		} catch (ex) {
 			contentEl.createEl('code').createEl('pre', { text: markdown });
 		}
+	}
+
+	public unload(): void {
+		this.renderComponent.unload();
 	}
 
 	/**

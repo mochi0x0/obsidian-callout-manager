@@ -2,6 +2,7 @@ import { Setting } from 'obsidian';
 import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { CalloutSettings } from '&callout-settings';
+import { parseCalloutColor } from '&color';
 
 import { CalloutColorSetting } from '&ui/setting/callout-color';
 import { CalloutIconSetting } from '&ui/setting/callout-icon';
@@ -49,7 +50,8 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 					.setIcon('lucide-sun-moon')
 					.onClick(() => {
 						const { color: activeColor, otherChanges: activeOtherChanges } = this.appearance;
-						const currentColor = activeColor ?? this.callout.color;
+						const currentColor =
+							activeColor ?? (parseCalloutColor(this.callout.color) != null ? this.callout.color : undefined);
 						setAppearance({
 							type: 'per-scheme',
 							colorDark: currentColor,
