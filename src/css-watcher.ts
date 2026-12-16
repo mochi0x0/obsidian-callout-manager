@@ -76,6 +76,10 @@ export default class StylesheetWatcher {
 		};
 	}
 
+	public get hasObsidianStylesheet(): boolean {
+		return this.cachedObsidian != null;
+	}
+
 	/**
 	 * Describes how the Obsidian stylesheet was fetched, for the purpose of telling the user
 	 * within the plugin's settings pane. The string will be concatenated as `Find built-in Obsidian callouts ${text}`.

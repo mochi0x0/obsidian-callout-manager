@@ -33,7 +33,13 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 		const colorScheme = getCurrentColorScheme(plugin.app);
 		const otherColorScheme = colorScheme === 'dark' ? 'light' : 'dark';
 
-		new CalloutColorSetting(containerEl, callout)
+		new CalloutColorSetting(containerEl, callout, () =>
+			parseCalloutColor(
+				plugin.calloutResolver.getCalloutPropertiesForScheme(callout.id, getCurrentColorScheme(plugin.app), {
+					includeCustomStyles: false,
+				}).color,
+			),
+		)
 			.setName('颜色')
 			.setDesc('修改这个 Callout 的颜色。')
 			.setColorString(color)

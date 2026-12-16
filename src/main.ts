@@ -1,5 +1,5 @@
 import { Editor, EditorPosition, MarkdownView, Notice, Plugin, getIcon, setIcon } from 'obsidian';
-import { CustomStyleSheet, createCustomStyleSheet, getCurrentColorScheme } from 'obsidian-extra';
+import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { UISettingTab } from '&ui/paned-setting-tab';
 
@@ -11,6 +11,7 @@ import { CalloutResolver } from './callout-resolver';
 import { CalloutSettings, calloutSettingsToCSS, currentCalloutEnvironment } from './callout-settings';
 import { getCalloutsFromCSS } from './css-parser';
 import StylesheetWatcher, { ObsidianStylesheet, SnippetStylesheet, ThemeStylesheet } from './css-watcher';
+import { CustomStyleSheet, createCustomStyleSheet } from './custom-stylesheet';
 import { ManageCalloutsPane } from './panes/manage-callouts-pane';
 import { ManagePluginPane } from './panes/manage-plugin-pane';
 import Settings, { defaultSettings, migrateSettings } from './settings';
@@ -25,114 +26,130 @@ export default class CalloutManagerPlugin extends Plugin {
 
 	public api!: CalloutManagerAPIs;
 	private apiReadySignal!: () => void;
-	private apiReadyWait = new Promise((resolve, reject) => (this.apiReadySignal = resolve as () => void));
+	private apiReadyReject!: (err: unknown) => void;
+	private apiReadyWait: Promise<void>;
 	private lastColorScheme!: 'dark' | 'light';
+	private lastIconSignature = '';
 
 	public settingTab!: UISettingTab;
 
+	public constructor(app: Plugin['app'], manifest: Plugin['manifest']) {
+		super(app, manifest);
+		this.apiReadyWait = new Promise<void>((resolve, reject) => {
+			this.apiReadySignal = resolve;
+			this.apiReadyReject = reject;
+		});
+		this.apiReadyWait.catch(() => {});
+	}
+
 	/** @override */
 	public async onload() {
-		await this.loadSettings();
-		await this.saveSettings();
-		const { settings } = this;
+		try {
+			await this.loadSettings();
+			await this.saveSettings();
+			const { settings } = this;
 
-		// Create the callout resolver.
-		// This needs to be created as early as possible to ensure the Obsidian stylesheet within the shadow DOM has loaded.
-		// We also register an event to ensure that it tracks any changes to the loaded styles.
-		this.calloutResolver = new CalloutResolver(this.app);
-		this.register(() => this.calloutResolver.unload());
+			// Create the callout resolver.
+			// This needs to be created as early as possible to ensure the Obsidian stylesheet within the shadow DOM has loaded.
+			// We also register an event to ensure that it tracks any changes to the loaded styles.
+			this.calloutResolver = new CalloutResolver(this.app);
+			this.register(() => this.calloutResolver.unload());
 
-		// Create the callout collection.
-		// Use getCalloutProperties to resolve the callout's color and icon.
-		this.callouts = new CalloutCollection((id) => {
-			const { icon, color } = this.calloutResolver.getCalloutProperties(id);
-			console.debug('Resolved Callout:', id, { icon, color });
-			return {
-				id,
-				icon,
-				color,
-			};
-		});
+			// Create the callout collection.
+			// Use getCalloutProperties to resolve the callout's color and icon.
+			this.callouts = new CalloutCollection((id) => {
+				const { icon, color } = this.calloutResolver.getCalloutProperties(id);
+				console.debug('Resolved Callout:', id, { icon, color });
+				return {
+					id,
+					icon,
+					color,
+				};
+			});
 
-		// Add the custom callouts.
-		this.callouts.custom.add(...settings.callouts.custom);
+			// Add the custom callouts.
+			this.callouts.custom.add(...settings.callouts.custom);
 
-		// Create a plugin-managed style sheet.
-		//  -> This is used to apply the user's custom styles to callouts.
-		this.cssApplier = createCustomStyleSheet(this.app, this);
-		this.cssApplier.setAttribute('data-callout-manager', 'style-overrides');
-		this.register(this.cssApplier);
-		this.applyStyles();
+			// Create a plugin-managed style sheet.
+			//  -> This is used to apply the user's custom styles to callouts.
+			this.cssApplier = createCustomStyleSheet(this.app, this);
+			this.cssApplier.setAttribute('data-callout-manager', 'style-overrides');
+			this.register(this.cssApplier);
+			this.applyStyles({ forceRefreshIcons: true });
 
-		// Initialize API manager before watchers can emit events.
-		this.api = new CalloutManagerAPIs(this);
-		this.register(() => this.api.destroyAllHandles());
-		this.lastColorScheme = getCurrentColorScheme(this.app);
+			// Initialize API manager before watchers can emit events.
+			this.api = new CalloutManagerAPIs(this);
+			this.register(() => this.api.destroyAllHandles());
+			this.lastColorScheme = getCurrentColorScheme(this.app);
 
-		// Create the stylesheet watcher.
-		// This will let us update the callout collection whenever any styles change.
-		this.cssWatcher = new StylesheetWatcher(this.app);
-		this.cssWatcher.on('add', this.updateCalloutSource.bind(this));
-		this.cssWatcher.on('change', this.updateCalloutSource.bind(this));
-		this.cssWatcher.on('remove', this.removeCalloutSource.bind(this));
-		this.cssWatcher.on('checkComplete', (anyChanges) => {
-			const added = this.ensureChangedCalloutsKnown();
-			if (anyChanges || added) {
-				this.api.emitEventForCalloutChange();
-			}
-		});
-
-		// Register a listener for whenever the CSS changes before starting the watcher so resolver stays ahead.
-		//   Since the styles for a callout can change, we need to reload the styles in the resolver.
-		//   It's also a good idea to reapply our own styles, since the color scheme or theme could have changed.
-		this.registerEvent(
-			this.app.workspace.on('css-change', () => {
-				const currentScheme = getCurrentColorScheme(this.app);
-				const schemeChanged = currentScheme !== this.lastColorScheme;
-				this.lastColorScheme = currentScheme;
-
-				this.calloutResolver.reloadStyles();
-				this.applyStyles();
-				this.callouts.invalidateAll();
-				if (schemeChanged) {
+			// Create the stylesheet watcher.
+			// This will let us update the callout collection whenever any styles change.
+			this.cssWatcher = new StylesheetWatcher(this.app);
+			this.cssWatcher.on('add', this.updateCalloutSource.bind(this));
+			this.cssWatcher.on('change', this.updateCalloutSource.bind(this));
+			this.cssWatcher.on('remove', this.removeCalloutSource.bind(this));
+			this.cssWatcher.on('checkComplete', (anyChanges) => {
+				const added = this.ensureChangedCalloutsKnown();
+				if (anyChanges || added) {
 					this.api.emitEventForCalloutChange();
 				}
-			}),
-		);
+			});
 
-		this.app.workspace.onLayoutReady(() => {
-			this.register(this.cssWatcher.watch());
-		});
+			// Register a listener for whenever the CSS changes before starting the watcher so resolver stays ahead.
+			//   Since the styles for a callout can change, we need to reload the styles in the resolver.
+			//   It's also a good idea to reapply our own styles, since the color scheme or theme could have changed.
+			this.registerEvent(
+				this.app.workspace.on('css-change', () => {
+					const currentScheme = getCurrentColorScheme(this.app);
+					const schemeChanged = currentScheme !== this.lastColorScheme;
+					this.lastColorScheme = currentScheme;
 
-		// Register setting tab.
-		this.settingTab = new UISettingTab(this, () => new ManagePluginPane(this));
-		this.addSettingTab(this.settingTab);
+					this.calloutResolver.reloadStyles();
+					this.applyStyles({ forceRefreshIcons: true });
+					this.callouts.invalidateAll();
+					if (schemeChanged) {
+						this.api.emitEventForCalloutChange();
+					}
+				}),
+			);
 
-		// Register modal commands.
-		this.addCommand({
-			id: 'manage-callouts',
-			name: '管理 Callout',
-			callback: () => {
+			this.app.workspace.onLayoutReady(() => {
+				this.register(this.cssWatcher.watch());
+			});
+
+			// Register setting tab.
+			this.settingTab = new UISettingTab(this, () => new ManagePluginPane(this));
+			this.addSettingTab(this.settingTab);
+
+			// Register modal commands.
+			this.addCommand({
+				id: 'manage-callouts',
+				name: '管理 Callout',
+				callback: () => {
+					this.settingTab.openWithPane(new ManageCalloutsPane(this));
+				},
+			});
+
+			this.addCommand({
+				id: 'insert-default-callout',
+				name: '插入默认 Callout',
+				hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'C' }],
+				callback: () => {
+					this.insertCalloutTemplate(this.settings.defaultCallout);
+				},
+			});
+
+			// Signal to wake async functions waiting for the API to be ready.
+			this.apiReadySignal();
+
+			// Add a ribbon Icon
+			this.addRibbonIcon('lucide-gallery-vertical', '插入 Callout', () => {
 				this.settingTab.openWithPane(new ManageCalloutsPane(this));
-			},
-		});
-
-		this.addCommand({
-			id: 'insert-default-callout',
-			name: '插入默认 Callout',
-			hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'C' }],
-			callback: () => {
-				this.insertCalloutTemplate(this.settings.defaultCallout);
-			},
-		});
-
-		// Signal to wake async functions waiting for the API to be ready.
-		this.apiReadySignal();
-
-		// Add a ribbon Icon
-		this.addRibbonIcon('lucide-gallery-vertical', '插入 Callout', () => {
-			this.settingTab.openWithPane(new ManageCalloutsPane(this));
-		});
+			});
+		} catch (ex) {
+			this.apiReadyReject(ex);
+			throw ex;
+		}
 	}
 
 	public insertCalloutTemplate(id: CalloutID): boolean {
@@ -274,9 +291,14 @@ export default class CalloutManagerPlugin extends Plugin {
 	 * the callout to be custom so it can be seen in the list.
 	 */
 	private ensureChangedCalloutsKnown(): boolean {
+		const { settings, callouts } = this;
+		const { calloutDetection } = settings;
+		if (!calloutDetection.obsidian || !calloutDetection.theme || !calloutDetection.snippet || !this.cssWatcher.hasObsidianStylesheet) {
+			return false;
+		}
+
 		// Missing callouts that have been configured should be added as custom callouts.
 		let hasAddedCallout = false;
-		const { settings, callouts } = this;
 		for (const [id, changes] of Object.entries(settings.callouts.settings)) {
 			if (!callouts.has(id) && Array.isArray(changes) && changes.length > 0) {
 				hasAddedCallout = true;
@@ -425,20 +447,32 @@ export default class CalloutManagerPlugin extends Plugin {
 	 * Generates the stylesheet for the user's custom callout settings and applies it to the page and the callout
 	 * resolver's custom stylesheet.
 	 */
-	public applyStyles() {
+	public applyStyles(options?: { forceRefreshIcons?: boolean }) {
 		const env = currentCalloutEnvironment(this.app);
 
 		// Generate the CSS.
 		const css = [];
+		const iconDeclarations: string[] = [];
 		for (const [id, settings] of Object.entries(this.settings.callouts.settings)) {
-			css.push(calloutSettingsToCSS(id, settings, env));
+			const block = calloutSettingsToCSS(id, settings, env);
+			css.push(block);
+			const iconMatch = /--callout-icon:\s*([^;\n]+)/g;
+			let match: RegExpExecArray | null;
+			while ((match = iconMatch.exec(block)) !== null) {
+				iconDeclarations.push(`${id}=${match[1].trim()}`);
+			}
 		}
 
 		// Apply the CSS.
 		const stylesheet = css.join('\n\n');
 		this.cssApplier.css = stylesheet;
 		this.calloutResolver.customStyleEl.textContent = stylesheet;
-		this.refreshOpenCalloutIcons();
+
+		const iconSignature = iconDeclarations.sort().join('\n');
+		if (options?.forceRefreshIcons === true || iconSignature !== this.lastIconSignature) {
+			this.lastIconSignature = iconSignature;
+			this.refreshOpenCalloutIcons();
+		}
 	}
 
 	private refreshOpenCalloutIcons(): void {

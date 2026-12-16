@@ -107,6 +107,27 @@ export class CalloutResolver {
 		});
 	}
 
+	/**
+	 * Gets the icon and color for a given type of callout under a specific color scheme.
+	 */
+	public getCalloutPropertiesForScheme(
+		id: CalloutID,
+		colorScheme: 'dark' | 'light',
+		options?: { includeCustomStyles?: boolean },
+	): { icon: string; color: string } {
+		const prevScheme = this.calloutPreview.getColorScheme();
+		const prevDisabled = this.customStyleEl.disabled;
+
+		try {
+			this.customStyleEl.disabled = options?.includeCustomStyles === false;
+			this.calloutPreview.setColorScheme(colorScheme);
+			return this.getCalloutProperties(id);
+		} finally {
+			this.calloutPreview.setColorScheme(prevScheme);
+			this.customStyleEl.disabled = prevDisabled;
+		}
+	}
+
 	public get customStyleEl(): HTMLStyleElement {
 		return this.calloutPreview.customStyleEl as HTMLStyleElement;
 	}

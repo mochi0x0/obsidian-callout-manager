@@ -310,7 +310,7 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 		return this;
 	}
 
-	private getColorScheme(): 'dark' | 'light' {
+	public getColorScheme(): 'dark' | 'light' {
 		return this.shadowBody.classList.contains('theme-dark') ? 'dark' : 'light';
 	}
 

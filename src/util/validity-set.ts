@@ -40,6 +40,13 @@ export class ValiditySet {
 	}
 
 	/**
+	 * Unregisters a change listener registered via {@link onChange} or {@link onChangeUpdateDisabled}.
+	 */
+	public off(ref: EventRef): void {
+		this._emitter.offref(ref);
+	}
+
+	/**
 	 * Updates the provided component's disabled state when the reduced validity changes.
 	 *
 	 * @param component The component to update.

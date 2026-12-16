@@ -19,12 +19,14 @@ export class CalloutColorSetting extends Setting {
 
 	private isDefault: boolean;
 	private suppressChange = false;
+	private readonly getDefaultColor?: () => RGB | null;
 	private onChanged: ((value: string | undefined) => void) | undefined;
 
-	public constructor(containerEl: HTMLElement, callout: Callout) {
+	public constructor(containerEl: HTMLElement, callout: Callout, getDefaultColor?: () => RGB | null) {
 		super(containerEl);
 		this.onChanged = undefined;
 		this.callout = callout;
+		this.getDefaultColor = getDefaultColor;
 		this.isDefault = true;
 		this.swatchButtons = new Map();
 		this.settingEl.classList.add('calloutmanager-color-setting');
@@ -99,7 +101,7 @@ export class CalloutColorSetting extends Setting {
 	public setColor(color: RGB | undefined): typeof this {
 		const isDefault = (this.isDefault = color == null);
 		if (color == null) {
-			color = getColorFromCallout(this.callout) ?? { r: 0, g: 0, b: 0 };
+			color = this.getDefaultColor?.() ?? getColorFromCallout(this.callout) ?? { r: 0, g: 0, b: 0 };
 		}
 
 		// Convert color to Obsidian RGB format.

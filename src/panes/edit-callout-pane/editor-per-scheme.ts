@@ -1,5 +1,6 @@
 
 import { CalloutSetting, CalloutSettings } from '&callout-settings';
+import { parseCalloutColor } from '&color';
 
 import { CalloutColorSetting } from '&ui/setting/callout-color';
 import { CalloutIconSetting } from '&ui/setting/callout-icon';
@@ -50,13 +51,25 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 		const { callout, containerEl, plugin } = this;
 		const { colorDark, colorLight, otherChanges } = this.appearance;
 
-		new CalloutColorSetting(containerEl, callout)
+		new CalloutColorSetting(containerEl, callout, () =>
+			parseCalloutColor(
+				plugin.calloutResolver.getCalloutPropertiesForScheme(callout.id, 'dark', {
+					includeCustomStyles: false,
+				}).color,
+			),
+		)
 			.setName('深色模式颜色')
 			.setDesc('修改这个 Callout 在深色模式下的颜色。')
 			.setColorString(colorDark)
 			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...this.appearance, colorDark: color }));
 
-		new CalloutColorSetting(containerEl, callout)
+		new CalloutColorSetting(containerEl, callout, () =>
+			parseCalloutColor(
+				plugin.calloutResolver.getCalloutPropertiesForScheme(callout.id, 'light', {
+					includeCustomStyles: false,
+				}).color,
+			),
+		)
 			.setName(`浅色模式颜色`)
 			.setDesc(`修改这个 Callout 在浅色模式下的颜色。`)
 			.setColorString(colorLight)

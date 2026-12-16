@@ -16,6 +16,7 @@ const config = [
 		external,
 		plugins: [
 			typescript({
+				tsconfig: 'api/tsconfig.json',
 				compilerOptions: {
 					outDir: 'dist',
 					sourceMap: false,
