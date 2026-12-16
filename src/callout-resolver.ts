@@ -1,7 +1,7 @@
 import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { CalloutID } from '&callout';
-import { parseCalloutColor } from '&color';
+import { parseCalloutColor, parseColor } from '&color';
 
 import { IsolatedCalloutPreviewComponent } from '&ui/component/callout-preview';
 import { App } from 'obsidian';
@@ -26,14 +26,15 @@ export class CalloutResolver {
 		this.calloutPreview = new IsolatedCalloutPreviewComponent(this.hostElement, {
 			id: '',
 			icon: '',
-			colorScheme: 'dark',
+			colorScheme: getCurrentColorScheme(app),
 		});
 
 		this.calloutPreview.resetStylePropertyOverrides();
+		this.calloutPreview.removeStyles((el) => el.getAttribute('data-callout-manager') === 'style-overrides');
 
 		this.colorProbeEl = this.calloutPreview.calloutEl.createDiv();
 		this.colorProbeEl.style.setProperty('display', 'none');
-		this.colorProbeEl.style.setProperty('color', 'var(--callout-color)');
+		this.colorProbeEl.style.setProperty('background-color', 'var(--callout-color)');
 	}
 
 	/**
@@ -88,14 +89,19 @@ export class CalloutResolver {
 			const rawColor = styles.getPropertyValue('--callout-color').trim();
 			let color = rawColor;
 			if (rawColor !== '' && parseCalloutColor(rawColor) == null) {
-				const probedColor = window.getComputedStyle(this.colorProbeEl).color.trim();
-				if (parseCalloutColor(probedColor) != null) {
+				const probedColor = window.getComputedStyle(this.colorProbeEl).backgroundColor.trim();
+				const parsed = parseColor(probedColor);
+				if (parsed != null && (!('a' in parsed) || parsed.a > 0)) {
 					color = probedColor;
 				}
 			}
 
 			return {
-				icon: styles.getPropertyValue('--callout-icon').trim(),
+				icon: styles
+					.getPropertyValue('--callout-icon')
+					.trim()
+					.replace(/^["']|["']$/g, '')
+					.trim(),
 				color,
 			};
 		});

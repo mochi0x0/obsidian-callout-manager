@@ -168,7 +168,21 @@ export class CalloutCollection {
 		if (callout !== undefined) {
 			console.debug("Invalided Callout Cache:", id);
 			this.invalidated.add(callout);
+			this.invalidationCount++;
 		}
+	}
+
+	/**
+	 * Marks all cached callouts as invalidated.
+	 */
+	public invalidateAll(): void {
+		if (this.cached) {
+			for (const callout of this.cacheById.values()) {
+				this.invalidated.add(callout);
+			}
+		}
+
+		this.invalidationCount++;
 	}
 
 	protected addCalloutSource(id: string, sourceKey: string) {
@@ -192,6 +206,8 @@ export class CalloutCollection {
 		if (callout.sources.size === 0) {
 			this.cacheById.delete(id);
 			this.invalidated.delete(callout);
+		} else {
+			this.invalidated.add(callout);
 		}
 	}
 
@@ -208,6 +224,7 @@ export class CalloutCollection {
 	): void {
 		const sourceKey = sourceToKey(src);
 		if (!this.cached) {
+			this.invalidationCount++;
 			return;
 		}
 
@@ -366,7 +383,7 @@ class CalloutCollectionTheme {
 		const updated = (this.data = new Set(callouts));
 		this.oldTheme = theme;
 
-		if (this.oldTheme === theme) {
+		if (oldTheme === theme) {
 			const diffs = diff(old, updated);
 			this.invalidate(
 				{ type: 'theme', theme },
@@ -463,7 +480,7 @@ class CalloutCollectionCustom {
 		// Add the new callouts.
 		for (const id of ids) {
 			const index = data.findIndex((existingId) => id === existingId);
-			if (index !== undefined) {
+			if (index !== -1) {
 				data.splice(index, 1);
 				removed.push(id);
 			}

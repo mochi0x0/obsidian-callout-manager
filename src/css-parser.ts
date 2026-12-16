@@ -7,18 +7,19 @@ import { CalloutID } from '../api';
  * @returns The callout IDs found.
  */
 export function getCalloutsFromCSS(css: string): CalloutID[] {
+	const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, '');
 	const REGEX_CALLOUT_SELECTOR = /\[data-callout([^\]]*)\]/gmi;
-	const REGEX_MATCH_QUOTED_STRING: {[key: string]: RegExp} = {
-		"'": /^'([^']+)'( i)?$/,
-		'"': /^"([^"]+)"( i)?$/,
-		'': /^([^\]]+)$/,
+	const REGEX_MATCH_QUOTED_STRING: { [key: string]: RegExp } = {
+		"'": /^'([^']+)'(?:\s*[is])?$/i,
+		'"': /^"([^"]+)"(?:\s*[is])?$/i,
+		'': /^([^\s\]]+)(?:\s+[is])?$/i,
 	};
 
 	// Get a list of attribute selectors.
 	const attributeSelectors = [];
 	let matches;
-	while ((matches = REGEX_CALLOUT_SELECTOR.exec(css)) != null) {
-		attributeSelectors.push(matches[1]);
+	while ((matches = REGEX_CALLOUT_SELECTOR.exec(uncommented)) != null) {
+		attributeSelectors.push(matches[1].trim());
 		REGEX_CALLOUT_SELECTOR.lastIndex = matches.index + matches[0].length;
 	}
 
@@ -27,9 +28,9 @@ export function getCalloutsFromCSS(css: string): CalloutID[] {
 	for (const attributeSelector of attributeSelectors) {
 		let selectorString: null | string;
 		if (attributeSelector.startsWith('=')) {
-			selectorString = attributeSelector.substring(1);
-		} else if (attributeSelector.startsWith('^=')){
-			selectorString = attributeSelector.substring(2);
+			selectorString = attributeSelector.substring(1).trim();
+		} else if (attributeSelector.startsWith('^=')) {
+			selectorString = attributeSelector.substring(2).trim();
 		} else {
 			continue;
 		}

@@ -109,8 +109,15 @@ export function toHexRGB(color: RGB | RGBA): string {
 // ---------------------------------------------------------------------------------------------------------------------
 // Color Parsing:
 // ---------------------------------------------------------------------------------------------------------------------
-const REGEX_RGB = /^\s*rgba?\(\s*([\d.]+%?)\s*[, ]\s*([\d.]+%?)\s*[, ]\s*([\d.]+%?\s*)\)\s*$/i;
-const REGEX_RGBA = /^\s*rgba\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*\)\s*$/i;
+const COLOR_COMPONENT = String.raw`(?:(?:\d+(?:\.\d+)?|\.\d+)%?)`;
+const REGEX_RGB = new RegExp(
+	String.raw`^\s*rgba?\(\s*(${COLOR_COMPONENT})\s*[, ]\s*(${COLOR_COMPONENT})\s*[, ]\s*(${COLOR_COMPONENT})\s*\)\s*$`,
+	'i',
+);
+const REGEX_RGBA = new RegExp(
+	String.raw`^\s*rgba?\(\s*(${COLOR_COMPONENT})(?:\s*,\s*(${COLOR_COMPONENT})\s*,\s*(${COLOR_COMPONENT})\s*,\s*(${COLOR_COMPONENT})|\s+(${COLOR_COMPONENT})\s+(${COLOR_COMPONENT})\s*\/\s*(${COLOR_COMPONENT}))\s*\)\s*$`,
+	'i',
+);
 const REGEX_HEX = /^\s*#([\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})\s*$/i;
 
 /**
@@ -149,8 +156,9 @@ export function parseCalloutColor(color: string): RGB | null {
  */
 export function toCssColor(color: string): string {
 	const trimmed = color.trim();
-	if (parseColorRGB(`rgb(${trimmed})`) !== null) {
-		return `rgb(${trimmed})`;
+	const parsed = parseColorRGB(`rgb(${trimmed})`);
+	if (parsed !== null) {
+		return `rgb(${parsed.r}, ${parsed.g}, ${parsed.b})`;
 	}
 
 	return trimmed;
@@ -202,7 +210,11 @@ export function parseColorRGBA(rgba: string): RGBA | null {
 	const matches = REGEX_RGBA.exec(rgba);
 	if (matches === null) return null;
 
-	const components = matches.slice(1).map((v) => v.trim()) as [string, string, string, string];
+	const components = (
+		matches[1] != null && matches[2] != null
+			? [matches[1], matches[2], matches[3], matches[4]]
+			: [matches[1], matches[5], matches[6], matches[7]]
+	).map((v) => v.trim()) as [string, string, string, string];
 	const rgbComponents = rgbComponentStringsToNumber(components.slice(0, 3) as [string, string, string]);
 	if (rgbComponents === null) {
 		return null;

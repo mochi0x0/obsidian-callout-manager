@@ -20,6 +20,8 @@ export default class StylesheetWatcher {
 	protected listeners: Map<string, Set<(...data: unknown[]) => void>>;
 
 	protected watching: boolean;
+	private checking = false;
+	private pendingCheck: { clear: boolean } | null = null;
 	protected app: App;
 
 	public constructor(app: ObsidianApp) {
@@ -54,6 +56,7 @@ export default class StylesheetWatcher {
 		for (const evtl of events) {
 			evtl.target.on(evtl.event, evtl.listener);
 		}
+		this.watching = true;
 
 		// Check for changes.
 		this.checkForChanges();
@@ -191,27 +194,53 @@ export default class StylesheetWatcher {
 	 * @returns True if there were any changes.
 	 */
 	public async checkForChanges(clear?: boolean): Promise<boolean> {
-		let changed = false;
-		this.emit('checkStarted');
-
-		// Clear caches.
-		if (clear === true) {
-			this.cachedSnippets.clear();
-			this.cachedTheme = null;
-			this.cachedObsidian = null;
+		if (this.checking) {
+			this.pendingCheck = {
+				clear: (this.pendingCheck?.clear ?? false) || clear === true,
+			};
+			return false;
 		}
 
-		// Fetch the Obsidian stylesheet.
-		if (this.cachedObsidian == null) {
-			changed = (await this.checkForChangesObsidian()) || changed;
+		this.checking = true;
+		let anyChanged = false;
+		let nextClear = clear;
+
+		try {
+			while (true) {
+				let changed = false;
+				this.emit('checkStarted');
+
+				// Clear caches.
+				if (nextClear === true) {
+					this.cachedSnippets.clear();
+					this.cachedTheme = null;
+					this.cachedObsidian = null;
+				}
+
+				// Fetch the Obsidian stylesheet.
+				if (this.cachedObsidian == null) {
+					changed = (await this.checkForChangesObsidian()) || changed;
+				}
+
+				// Check snippet and theme stylesheets.
+				changed = this.checkForChangesSnippets() || changed;
+				changed = this.checkForChangesTheme() || changed;
+
+				this.emit('checkComplete', changed);
+				anyChanged = anyChanged || changed;
+
+				const pending = this.pendingCheck;
+				this.pendingCheck = null;
+				if (pending == null) {
+					break;
+				}
+				nextClear = pending.clear;
+			}
+		} finally {
+			this.checking = false;
 		}
 
-		// Check snippet and theme stylesheets.
-		changed = this.checkForChangesSnippets() || changed;
-		changed = this.checkForChangesTheme() || changed;
-
-		this.emit('checkComplete', changed);
-		return changed;
+		return anyChanged;
 	}
 
 	/**

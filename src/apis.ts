@@ -71,6 +71,18 @@ export class CalloutManagerAPIs {
 		this.handles.delete(consumerPlugin);
 	}
 
+	/**
+	 * Destroys all registered API handles.
+	 *
+	 * @internal
+	 */
+	public destroyAllHandles(): void {
+		for (const handle of this.handles.values()) {
+			handle[destroy]();
+		}
+		this.handles.clear();
+	}
+
 	public emitEventForCalloutChange(id?: CalloutID) {
 		for (const handle of this.handles.values()) {
 			handle[emitter].trigger('change');

@@ -37,7 +37,41 @@ export function calloutSettingsToCSS(
 		return '';
 	}
 
-	return `.callout[data-callout="${id}"] {\n\t` + styles + '\n}';
+	const escapedId = escapeCssAttributeValue(id);
+	return `.callout[data-callout="${escapedId}"] {\n\t` + styles + '\n}';
+}
+
+function escapeCssAttributeValue(value: string): string {
+	return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, '');
+}
+
+function sanitizeCssDeclarationValue(value: string): string {
+	return value.replace(/[;{}\r\n]/g, '');
+}
+
+function sanitizeCustomStylesBlock(customStyles: string): string {
+	let depth = 0;
+	let result = '';
+	for (let i = 0; i < customStyles.length; i++) {
+		const ch = customStyles[i];
+		if (ch === '{') {
+			depth++;
+			result += ch;
+		} else if (ch === '}') {
+			if (depth > 0) {
+				depth--;
+				result += ch;
+			}
+		} else {
+			result += ch;
+		}
+	}
+
+	if (depth > 0) {
+		result += '}'.repeat(depth);
+	}
+
+	return result;
 }
 
 /**
@@ -58,9 +92,9 @@ export function calloutSettingsToStyles(
 
 		// Build the styles.
 		const { changes } = setting;
-		if (changes.color != null) styles.push(`--callout-color: ${toCssColor(changes.color)}`);
-		if (changes.icon != null) styles.push(`--callout-icon: ${changes.icon}`);
-		if (changes.customStyles != null) styles.push(changes.customStyles);
+		if (changes.color != null) styles.push(`--callout-color: ${sanitizeCssDeclarationValue(toCssColor(changes.color))}`);
+		if (changes.icon != null) styles.push(`--callout-icon: ${sanitizeCssDeclarationValue(changes.icon)}`);
+		if (changes.customStyles != null) styles.push(sanitizeCustomStylesBlock(changes.customStyles));
 	}
 
 	return styles;
@@ -84,12 +118,12 @@ function checkCondition(
 
 	// "or" combinator.
 	if ('or' in condition && condition.or !== undefined) {
-		return condition.or.findIndex((p) => checkCondition(p, environment) === true) !== undefined;
+		return condition.or.some((p) => checkCondition(p, environment) === true);
 	}
 
 	// "and" combinator.
 	if ('and' in condition && condition.and !== undefined) {
-		return condition.and.findIndex((p) => checkCondition(p, environment) === false) === undefined;
+		return condition.and.every((p) => checkCondition(p, environment) === true);
 	}
 
 	// Theme condition.

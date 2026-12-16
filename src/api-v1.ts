@@ -10,12 +10,14 @@ import { destroy, emitter } from './api-common';
 export class CalloutManagerAPI_V1 implements CalloutManager<true> {
 	private readonly plugin: CalloutManagerPlugin;
 	private readonly consumer: Plugin | undefined;
+	private readonly registeredListeners: Set<{ event: CalloutManagerEvent; listener: CalloutManagerEventListener<CalloutManagerEvent> }>;
 
 	public readonly [emitter]: Events;
 
 	public constructor(plugin: CalloutManagerPlugin, consumer: Plugin | undefined) {
 		this.plugin = plugin;
 		this.consumer = consumer;
+		this.registeredListeners = new Set();
 		this[emitter] = new Events();
 
 		if (consumer != null) {
@@ -28,12 +30,21 @@ export class CalloutManagerAPI_V1 implements CalloutManager<true> {
 	 */
 	public [destroy]() {
 		const consumer = this.consumer as Plugin;
+		for (const entry of this.registeredListeners) {
+			this[emitter].off(entry.event, entry.listener);
+		}
+		this.registeredListeners.clear();
 		console.debug('Destroyed API V1 Handle:', { plugin: consumer.manifest.id });
 	}
 
 	/** @override */
 	public getCallouts(): Readonly<Callout>[] {
-		return this.plugin.callouts.values().map((callout) => Object.freeze({ ...callout }));
+		return this.plugin.callouts.values().map((callout) =>
+			Object.freeze({
+				...callout,
+				sources: Object.freeze(callout.sources.map((s) => Object.freeze({ ...s }))) as unknown as Callout['sources'],
+			}),
+		);
 	}
 
 	/** @override */
@@ -53,6 +64,8 @@ export class CalloutManagerAPI_V1 implements CalloutManager<true> {
 			throw new Error('Cannot listen for events without an API consumer.');
 		}
 
+		const typedListener = listener as CalloutManagerEventListener<CalloutManagerEvent>;
+		this.registeredListeners.add({ event, listener: typedListener });
 		this[emitter].on(event, listener);
 	}
 
@@ -62,6 +75,11 @@ export class CalloutManagerAPI_V1 implements CalloutManager<true> {
 			throw new Error('Cannot listen for events without an API consumer.');
 		}
 
+		for (const entry of this.registeredListeners) {
+			if (entry.event === event && entry.listener === listener) {
+				this.registeredListeners.delete(entry);
+			}
+		}
 		this[emitter].off(event, listener);
 	}
 }

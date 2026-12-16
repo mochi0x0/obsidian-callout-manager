@@ -1,5 +1,5 @@
 import { Editor, EditorPosition, MarkdownView, Notice, Plugin, getIcon, setIcon } from 'obsidian';
-import { CustomStyleSheet, createCustomStyleSheet } from 'obsidian-extra';
+import { CustomStyleSheet, createCustomStyleSheet, getCurrentColorScheme } from 'obsidian-extra';
 
 import { UISettingTab } from '&ui/paned-setting-tab';
 
@@ -26,6 +26,7 @@ export default class CalloutManagerPlugin extends Plugin {
 	public api!: CalloutManagerAPIs;
 	private apiReadySignal!: () => void;
 	private apiReadyWait = new Promise((resolve, reject) => (this.apiReadySignal = resolve as () => void));
+	private lastColorScheme!: 'dark' | 'light';
 
 	public settingTab!: UISettingTab;
 
@@ -63,35 +64,45 @@ export default class CalloutManagerPlugin extends Plugin {
 		this.register(this.cssApplier);
 		this.applyStyles();
 
+		// Initialize API manager before watchers can emit events.
+		this.api = new CalloutManagerAPIs(this);
+		this.register(() => this.api.destroyAllHandles());
+		this.lastColorScheme = getCurrentColorScheme(this.app);
+
 		// Create the stylesheet watcher.
 		// This will let us update the callout collection whenever any styles change.
 		this.cssWatcher = new StylesheetWatcher(this.app);
 		this.cssWatcher.on('add', this.updateCalloutSource.bind(this));
 		this.cssWatcher.on('change', this.updateCalloutSource.bind(this));
 		this.cssWatcher.on('remove', this.removeCalloutSource.bind(this));
-		this.cssWatcher.on('checkComplete', () => {
-			this.ensureChangedCalloutsKnown();
-		});
-
 		this.cssWatcher.on('checkComplete', (anyChanges) => {
-			if (anyChanges) {
+			const added = this.ensureChangedCalloutsKnown();
+			if (anyChanges || added) {
 				this.api.emitEventForCalloutChange();
 			}
 		});
 
-		this.app.workspace.onLayoutReady(() => {
-			this.register(this.cssWatcher.watch());
-		});
-
-		// Register a listener for whenever the CSS changes.
+		// Register a listener for whenever the CSS changes before starting the watcher so resolver stays ahead.
 		//   Since the styles for a callout can change, we need to reload the styles in the resolver.
 		//   It's also a good idea to reapply our own styles, since the color scheme or theme could have changed.
 		this.registerEvent(
 			this.app.workspace.on('css-change', () => {
+				const currentScheme = getCurrentColorScheme(this.app);
+				const schemeChanged = currentScheme !== this.lastColorScheme;
+				this.lastColorScheme = currentScheme;
+
 				this.calloutResolver.reloadStyles();
 				this.applyStyles();
+				this.callouts.invalidateAll();
+				if (schemeChanged) {
+					this.api.emitEventForCalloutChange();
+				}
 			}),
 		);
+
+		this.app.workspace.onLayoutReady(() => {
+			this.register(this.cssWatcher.watch());
+		});
 
 		// Register setting tab.
 		this.settingTab = new UISettingTab(this, () => new ManagePluginPane(this));
@@ -116,7 +127,6 @@ export default class CalloutManagerPlugin extends Plugin {
 		});
 
 		// Signal to wake async functions waiting for the API to be ready.
-		this.api = new CalloutManagerAPIs(this);
 		this.apiReadySignal();
 
 		// Add a ribbon Icon
@@ -133,19 +143,48 @@ export default class CalloutManagerPlugin extends Plugin {
 			return false;
 		}
 
+		if (view.getMode() === 'preview') {
+			new Notice('请先切换到编辑模式。');
+			return false;
+		}
+
 		const editor = view.editor;
-		const cursor = editor.getCursor();
 		const calloutHeader = `> [!${id}] `;
-		const prefix = this.getCalloutTemplatePrefix(editor, cursor);
 		const suffix = '\n'.repeat(this.settings.insertTemplate.blankLinesAfter);
+
+		if (editor.somethingSelected()) {
+			const from = editor.getCursor('from');
+			const to = editor.getCursor('to');
+			const prefix = this.getCalloutTemplatePrefix(editor, from);
+			const lineOffset = prefix.split('\n').length - 1;
+
+			editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, from, to);
+			editor.setCursor(
+				from.line + lineOffset,
+				lineOffset > 0 ? calloutHeader.length : from.ch + calloutHeader.length,
+			);
+			editor.focus();
+			return true;
+		}
+
+		const cursor = editor.getCursor();
+		const currentLine = editor.getLine(cursor.line);
+		const isBlankLine = currentLine.trim().length === 0;
+		const prefix = this.getCalloutTemplatePrefix(editor, cursor);
 		const lineOffset = prefix.split('\n').length - 1;
 
-		editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, cursor);
-		editor.setCursor(
-			cursor.line + lineOffset,
-			lineOffset > 0 ? calloutHeader.length : cursor.ch + calloutHeader.length,
-		);
+		if (isBlankLine) {
+			const lineStart: EditorPosition = { line: cursor.line, ch: 0 };
+			const lineEnd: EditorPosition = { line: cursor.line, ch: currentLine.length };
+			editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, lineStart, lineEnd);
+			editor.setCursor(cursor.line + lineOffset, calloutHeader.length);
+		} else {
+			const lineEnd: EditorPosition = { line: cursor.line, ch: currentLine.length };
+			editor.replaceRange(`${prefix}${calloutHeader}${suffix}`, lineEnd);
+			editor.setCursor(cursor.line + lineOffset, calloutHeader.length);
+		}
 
+		editor.focus();
 		return true;
 	}
 
@@ -155,6 +194,9 @@ export default class CalloutManagerPlugin extends Plugin {
 
 		if (currentLine.trim().length === 0) {
 			const existingBlankLinesBefore = this.countBlankLinesBefore(editor, cursor.line);
+			if (existingBlankLinesBefore === cursor.line) {
+				return '';
+			}
 			return '\n'.repeat(Math.max(0, blankLinesBefore - existingBlankLinesBefore));
 		}
 
@@ -193,7 +235,7 @@ export default class CalloutManagerPlugin extends Plugin {
 
 		switch (ss.type) {
 			case 'obsidian':
-				if (calloutDetection.obsidian === true && !calloutDetection.obsidianFallbackForced) {
+				if (calloutDetection.obsidian === true) {
 					callouts.push('note'); // Explicitly add "note", which isn't listed in `app.css`.
 					this.callouts.builtin.set(callouts);
 				}
@@ -222,9 +264,7 @@ export default class CalloutManagerPlugin extends Plugin {
 		this.callouts.theme.delete();
 		this.callouts.builtin.set([]);
 
-		this.cssWatcher.checkForChanges(true).then(() => {
-			this.ensureChangedCalloutsKnown();
-		});
+		this.cssWatcher.checkForChanges(true);
 	}
 
 	/**
@@ -233,12 +273,12 @@ export default class CalloutManagerPlugin extends Plugin {
 	 * If a non-builtin callout was configured by the user and then removed, this plugin should consider
 	 * the callout to be custom so it can be seen in the list.
 	 */
-	private ensureChangedCalloutsKnown(): void {
+	private ensureChangedCalloutsKnown(): boolean {
 		// Missing callouts that have been configured should be added as custom callouts.
 		let hasAddedCallout = false;
 		const { settings, callouts } = this;
 		for (const [id, changes] of Object.entries(settings.callouts.settings)) {
-			if (!callouts.has(id) && changes.length > 0) {
+			if (!callouts.has(id) && Array.isArray(changes) && changes.length > 0) {
 				hasAddedCallout = true;
 				callouts.custom.add(id);
 			}
@@ -246,8 +286,9 @@ export default class CalloutManagerPlugin extends Plugin {
 
 		if (hasAddedCallout) {
 			this.saveCustomCallouts();
-			this.api.emitEventForCalloutChange();
 		}
+
+		return hasAddedCallout;
 	}
 
 	private saveCustomCallouts(): Promise<void> {
@@ -290,8 +331,19 @@ export default class CalloutManagerPlugin extends Plugin {
 		callouts.custom.delete(oldId);
 		callouts.custom.add(newId);
 		settings.callouts.custom = callouts.custom.keys();
-		settings.callouts.settings[newId] = settings.callouts.settings[oldId];
+		if (
+			Object.prototype.hasOwnProperty.call(settings.callouts.settings, oldId) &&
+			Array.isArray(settings.callouts.settings[oldId])
+		) {
+			settings.callouts.settings[newId] = settings.callouts.settings[oldId];
+		} else {
+			delete settings.callouts.settings[newId];
+		}
 		delete settings.callouts.settings[oldId];
+
+		if (settings.defaultCallout === oldId) {
+			settings.defaultCallout = newId;
+		}
 
 		// Save the settings and emit events.
 		this.applyStyles();
@@ -316,6 +368,10 @@ export default class CalloutManagerPlugin extends Plugin {
 		if (calloutInstance == null || calloutInstance.sources.length < 1) {
 			delete settings.callouts.settings[id];
 			this.applyStyles();
+		}
+
+		if (settings.defaultCallout === id) {
+			settings.defaultCallout = defaultSettings().defaultCallout;
 		}
 
 		// Save settings and emit an API event.
@@ -394,7 +450,9 @@ export default class CalloutManagerPlugin extends Plugin {
 
 		for (const doc of docs) {
 			const view = doc.defaultView ?? window;
-			const calloutEls = doc.querySelectorAll('.markdown-source-view .callout[data-callout], .markdown-reading-view .callout[data-callout]');
+			const calloutEls = doc.querySelectorAll(
+				'.markdown-source-view .callout[data-callout], .markdown-reading-view .callout[data-callout], .canvas-node .callout[data-callout]',
+			);
 			for (const calloutEl of Array.from(calloutEls)) {
 				const rawIcon = view.getComputedStyle(calloutEl).getPropertyValue('--callout-icon').trim();
 				const iconName = rawIcon.replace(/^["']|["']$/g, '').trim();

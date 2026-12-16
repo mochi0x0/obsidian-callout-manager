@@ -1,7 +1,6 @@
 import { CalloutID } from '&callout';
 import { CalloutSettings } from './callout-settings';
 
-
 /**
  * The Callout Manager plugin settings.
  */
@@ -59,11 +58,33 @@ export function defaultSettings(): Settings {
  */
 export function migrateSettings(into: Settings, from: Settings | undefined) {
 	const defaultInsertTemplate = { ...into.insertTemplate };
+	const rawCallouts = from?.callouts;
+	const customCallouts =
+		rawCallouts != null && Array.isArray(rawCallouts.custom)
+			? rawCallouts.custom.filter((id): id is string => typeof id === 'string')
+			: [...into.callouts.custom];
+	const calloutSettings: Record<CalloutID, CalloutSettings> = {};
+	if (rawCallouts?.settings != null && typeof rawCallouts.settings === 'object' && !Array.isArray(rawCallouts.settings)) {
+		for (const [id, value] of Object.entries(rawCallouts.settings)) {
+			if (Array.isArray(value)) {
+				calloutSettings[id] = value;
+			}
+		}
+	}
+
 	const merged = Object.assign(into, {
 		...from,
+		defaultCallout:
+			typeof from?.defaultCallout === 'string' && from.defaultCallout.trim() !== ''
+				? from.defaultCallout
+				: into.defaultCallout,
 		insertTemplate: {
 			...into.insertTemplate,
 			...(from?.insertTemplate ?? {}),
+		},
+		callouts: {
+			custom: customCallouts,
+			settings: calloutSettings,
 		},
 		calloutDetection: {
 			...into.calloutDetection,
@@ -85,6 +106,10 @@ export function migrateSettings(into: Settings, from: Settings | undefined) {
 }
 
 function normalizeBlankLineCount(value: unknown, fallback: number): number {
+	if (value == null || typeof value === 'boolean' || (typeof value === 'string' && value.trim() === '')) {
+		return fallback;
+	}
+
 	const count = Number(value);
 	if (!Number.isInteger(count) || count < 0 || count > 10) {
 		return fallback;

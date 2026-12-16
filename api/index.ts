@@ -40,7 +40,7 @@ export async function getApi(plugin?: Plugin): Promise<CalloutManager | undefine
 			cleanupFunc: () => void,
 		): Promise<CalloutManager<true | false>>;
 
-		destroyApiHandle(version: string, plugin: Plugin | undefined): CalloutManager<true | false>;
+		destroyApiHandle(version: string, plugin: Plugin | undefined): void;
 	};
 
 	// Check if the plugin is installed and enabled.
@@ -52,10 +52,19 @@ export async function getApi(plugin?: Plugin): Promise<CalloutManager | undefine
 	// Get the plugin instance.
 	// We may need to wait until it's loaded.
 	const { plugins } = app;
-	const calloutManagerInstance = await waitFor<CalloutManagerPlugin>((resolve) => {
-		const instance = plugins.plugins[PLUGIN_ID] as CalloutManagerPlugin;
+	const calloutManagerInstance = await waitFor<CalloutManagerPlugin | undefined>((resolve) => {
+		if (!isInstalled(app)) {
+			resolve(undefined);
+			return;
+		}
+
+		const instance = plugins.plugins[PLUGIN_ID] as CalloutManagerPlugin | undefined;
 		if (instance != null) resolve(instance);
-	});
+	}, 10_000);
+
+	if (calloutManagerInstance == null) {
+		return undefined;
+	}
 
 	// Create a new API handle.
 	return calloutManagerInstance.newApiHandle(PLUGIN_API_VERSION, plugin, () => {
@@ -68,7 +77,8 @@ export async function getApi(plugin?: Plugin): Promise<CalloutManager | undefine
  */
 export function isInstalled(app?: App) {
 	// Check if the plugin is available and loaded.
-	const plugins = ((app ?? (globalThis as any).app) as ObsidianAppWithPlugins).plugins;
+	const plugins = ((app ?? (globalThis as any).app) as ObsidianAppWithPlugins | undefined)?.plugins;
+	if (plugins == null) return false;
 	return PLUGIN_ID in plugins.manifests && plugins.enabledPlugins.has(PLUGIN_ID);
 }
 
@@ -76,20 +86,39 @@ export function isInstalled(app?: App) {
  * Runs a function every 10 milliseconds, returning a promise that resolves when the function resolves.
  *
  * @param fn A function that runs periodically, waiting for something to happen.
+ * @param timeoutMs Optional timeout in milliseconds after which the promise resolves to undefined.
  * @returns A promise that resolves to whatever the function wants to return.
  */
-function waitFor<T>(fn: (resolve: (value: T) => void) => void | PromiseLike<void>): Promise<T> {
+function waitFor<T>(
+	fn: (resolve: (value: T | undefined) => void) => void | PromiseLike<void>,
+	timeoutMs = 10_000,
+): Promise<T | undefined> {
 	return new Promise((doResolve, reject) => {
-		let queueAttempt = () => {
-			setTimeout(attempt, 10);
+		let settled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timeoutTimer = setTimeout(() => {
+			if (!settled) {
+				settled = true;
+				if (timer != null) clearTimeout(timer);
+				doResolve(undefined);
+			}
+		}, timeoutMs);
+
+		const queueAttempt = () => {
+			if (settled) return;
+			timer = setTimeout(attempt, 10);
 		};
 
-		const resolve = (value: T) => {
-			queueAttempt = () => {};
+		const resolve = (value: T | undefined) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timeoutTimer);
+			if (timer != null) clearTimeout(timer);
 			doResolve(value);
 		};
 
 		function attempt() {
+			if (settled) return;
 			try {
 				const promise = fn(resolve);
 				if (promise === undefined) {
@@ -97,9 +126,21 @@ function waitFor<T>(fn: (resolve: (value: T) => void) => void | PromiseLike<void
 					return;
 				}
 
-				promise.then(queueAttempt, (ex) => reject(ex));
+				promise.then(queueAttempt, (ex) => {
+					if (!settled) {
+						settled = true;
+						clearTimeout(timeoutTimer);
+						if (timer != null) clearTimeout(timer);
+						reject(ex);
+					}
+				});
 			} catch (ex) {
-				reject(ex);
+				if (!settled) {
+					settled = true;
+					clearTimeout(timeoutTimer);
+					if (timer != null) clearTimeout(timer);
+					reject(ex);
+				}
 			}
 		}
 
