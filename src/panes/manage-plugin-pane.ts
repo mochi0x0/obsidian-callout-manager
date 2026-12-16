@@ -83,6 +83,8 @@ export class ManagePluginPane extends UIPane {
 			},
 		);
 
+		addHoverSettings(containerEl, plugin);
+
 		// -----------------------------------------------------------------------------------------------------
 		// Section: Callout Detection
 		// -----------------------------------------------------------------------------------------------------
@@ -315,6 +317,40 @@ function parseBlankLineCount(value: string): number | null {
 	}
 
 	return count;
+}
+
+function addHoverSettings(container: HTMLElement, plugin: CalloutManagerPlugin) {
+	const options = plugin.settings.hover;
+	const save = () => {
+		plugin.refreshHover();
+		void plugin.saveSettings();
+	};
+	new Setting(container).setHeading().setName('悬浮展开')
+		.setDesc('仅预览 [!类型]- 标记的折叠块。点击标题保持展开，按 Esc 结束临时预览。');
+	const switches = [
+		['enabled', '启用悬浮展开'], ['reading', '阅读模式'], ['live', '实时预览模式'], ['animate', '平滑动画'],
+	] as const;
+	for (const [key, label] of switches) {
+		new Setting(container).setName(label).addToggle(toggle => {
+			toggle.setValue(options[key]).onChange(value => {
+				options[key] = value;
+				save();
+			});
+		});
+	}
+	const timings = [['openDelay', '展开延迟'], ['closeDelay', '收起延迟'], ['duration', '动画时长']] as const;
+	for (const [key, label] of timings) {
+		new Setting(container).setName(label + '（毫秒）').addText(field => {
+			Object.assign(field.inputEl, { type: 'number', min: '0', max: '5000', step: '1', required: true });
+			field.setValue(String(options[key])).onChange(() => {
+				const valid = field.inputEl.validity.valid;
+				field.inputEl.classList.toggle('mod-error', !valid);
+				if (!valid) return;
+				options[key] = field.inputEl.valueAsNumber;
+				save();
+			});
+		});
+	}
 }
 
 declare const STYLES: `

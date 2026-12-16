@@ -5,6 +5,16 @@ import { CalloutSettings } from './callout-settings';
  * The Callout Manager plugin settings.
  */
 export default interface Settings {
+	hover: {
+		enabled: boolean;
+		reading: boolean;
+		live: boolean;
+		openDelay: number;
+		closeDelay: number;
+		animate: boolean;
+		duration: number;
+	};
+
 	defaultCallout: CalloutID;
 
 	insertTemplate: {
@@ -33,6 +43,15 @@ export default interface Settings {
 export function defaultSettings(): Settings {
 	return {
 		defaultCallout: 'danger',
+		hover: {
+			enabled: true,
+			reading: true,
+			live: true,
+			openDelay: 300,
+			closeDelay: 200,
+			animate: true,
+			duration: 150,
+		},
 		insertTemplate: {
 			blankLinesBefore: 1,
 			blankLinesAfter: 2,
@@ -74,6 +93,7 @@ export function migrateSettings(into: Settings, from: Settings | undefined) {
 
 	const merged = Object.assign(into, {
 		...from,
+		hover: mergeHover(into.hover, from?.hover),
 		defaultCallout:
 			typeof from?.defaultCallout === 'string' && from.defaultCallout.trim() !== ''
 				? from.defaultCallout
@@ -103,6 +123,18 @@ export function migrateSettings(into: Settings, from: Settings | undefined) {
 
 	delete merged.calloutDetection.obsidianFallbackForced;
 	return merged;
+}
+
+function mergeHover(defaults: Settings['hover'], saved?: Settings['hover']) {
+	const result = { ...defaults };
+	for (const key of ['enabled', 'reading', 'live', 'animate'] as const) {
+		if (saved && typeof saved[key] === 'boolean') result[key] = saved[key];
+	}
+	for (const key of ['openDelay', 'closeDelay', 'duration'] as const) {
+		const value = saved?.[key];
+		if (value != null && Number.isInteger(value) && value >= 0 && value <= 5000) result[key] = value;
+	}
+	return result;
 }
 
 function normalizeBlankLineCount(value: unknown, fallback: number): number {

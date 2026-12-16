@@ -11,7 +11,8 @@ import { CalloutResolver } from './callout-resolver';
 import { CalloutSettings, calloutSettingsToCSS, currentCalloutEnvironment } from './callout-settings';
 import { getCalloutsFromCSS } from './css-parser';
 import StylesheetWatcher, { ObsidianStylesheet, SnippetStylesheet, ThemeStylesheet } from './css-watcher';
-import { CustomStyleSheet, createCustomStyleSheet } from './custom-stylesheet';
+import { CustomStyleSheet, createCustomStyleSheet, getAllDocuments } from './custom-stylesheet';
+import { bindHover } from './hover';
 import { ManageCalloutsPane } from './panes/manage-callouts-pane';
 import { ManagePluginPane } from './panes/manage-plugin-pane';
 import Settings, { defaultSettings, migrateSettings } from './settings';
@@ -30,6 +31,8 @@ export default class CalloutManagerPlugin extends Plugin {
 	private apiReadyWait: Promise<void>;
 	private lastColorScheme!: 'dark' | 'light';
 	private lastIconSignature = '';
+
+	private hoverBindings = new Map<Document, () => void>();
 
 	public settingTab!: UISettingTab;
 
@@ -115,6 +118,9 @@ export default class CalloutManagerPlugin extends Plugin {
 
 			this.app.workspace.onLayoutReady(() => {
 				this.register(this.cssWatcher.watch());
+				this.refreshHover();
+				this.registerEvent(this.app.workspace.on('layout-change', () => this.syncHover()));
+				this.register(() => this.clearHover());
 			});
 
 			// Register setting tab.
@@ -149,6 +155,29 @@ export default class CalloutManagerPlugin extends Plugin {
 		} catch (ex) {
 			this.apiReadyReject(ex);
 			throw ex;
+		}
+	}
+
+	private clearHover() {
+		for (const dispose of this.hoverBindings.values()) dispose();
+		this.hoverBindings.clear();
+	}
+
+	public refreshHover() {
+		this.clearHover();
+		this.syncHover();
+	}
+
+	private syncHover() {
+		if (!this.settings.hover.enabled) return;
+		const docs = getAllDocuments(this.app);
+		for (const [doc, dispose] of this.hoverBindings) {
+			if (docs.has(doc)) continue;
+			dispose();
+			this.hoverBindings.delete(doc);
+		}
+		for (const doc of docs) {
+			if (!this.hoverBindings.has(doc)) this.hoverBindings.set(doc, bindHover(doc, this.settings.hover));
 		}
 	}
 

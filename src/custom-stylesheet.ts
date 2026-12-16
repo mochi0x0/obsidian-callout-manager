@@ -15,7 +15,7 @@ export type CustomStyleSheet = {
 	is(el: HTMLElement): boolean;
 };
 
-function getAllDocuments(app: App): Set<Document> {
+export function getAllDocuments(app: App): Set<Document> {
 	const docs = new Set<Document>();
 	const mainDoc = (app.workspace?.containerEl as HTMLElement | undefined)?.doc ?? document;
 	if (mainDoc != null) {

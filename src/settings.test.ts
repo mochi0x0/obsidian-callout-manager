@@ -3,6 +3,15 @@ import { describe, expect, test } from '@jest/globals';
 import Settings, { defaultSettings, migrateSettings } from './settings';
 
 describe('migrateSettings', () => {
+	test('悬浮展开兼容旧配置，保留关闭与零延迟，忽略非法配置', () => {
+		expect(migrateSettings(defaultSettings(), undefined).hover).toEqual({
+			enabled: true, reading: true, live: true, openDelay: 300, closeDelay: 200, animate: true, duration: 150,
+		});
+		const saved = { hover: { live: false, openDelay: 0, closeDelay: -1, duration: 'x', enabled: null } };
+		expect(migrateSettings(defaultSettings(), saved as unknown as Settings).hover).toEqual({
+			enabled: true, reading: true, live: false, openDelay: 0, closeDelay: 200, animate: true, duration: 150,
+		});
+	});
 	test('deep-merges malformed callouts object without crashing', () => {
 		const migrated = migrateSettings(defaultSettings(), {
 			callouts: {
