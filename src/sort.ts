@@ -80,9 +80,9 @@ export function compareColor(
 	const saturatedDelta = (aHSV.s > 0 ? 1 : 0) - (bHSV.s > 0 ? 1 : 0);
 	if (saturatedDelta !== 0) return saturatedDelta;
 
-	// Next: hue.
-	const hueDelta = aHSV.h - bHSV.h;
-	if (Math.abs(hueDelta) > 2) return hueDelta;
+	// Next: hue (bucketed to preserve strict weak ordering).
+	const hueDelta = Math.round(aHSV.h / 5) - Math.round(bHSV.h / 5);
+	if (hueDelta !== 0) return hueDelta;
 
 	// Next: saturation + value;
 	const svDelta = aHSV.s + aHSV.v - (bHSV.s + bHSV.v);

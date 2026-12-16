@@ -8,7 +8,7 @@ import {
 import { SearchEffect, add as effectAdd, filter as effectFilter, remove as effectRemove } from './effect';
 
 const REGEX_NOT_WHITESPACE = /\S/g;
-const REGEX_FIELD_DELIMITER = /[ \\":]/g;
+const REGEX_FIELD_DELIMITER = /[\s\\":]/g;
 
 const REGEX_QUERYOP_EFFECT = /[-+&]+/y;
 const REGEX_QUERYOP_FIELD = /[\w-]+/y;
@@ -30,6 +30,7 @@ export function parseQuery(query: string): QueryOp[] {
 
 	while (!ctx.done) {
 		ctx.take.trim();
+		if (ctx.done) break;
 		ops.push(parseOperation(ctx));
 	}
 
@@ -50,18 +51,13 @@ export function parseOperation(ctx: QueryParserContext): QueryOp {
 		const effect = parseOperationEffect(ctx);
 		let field = parseOperationField(ctx) as string | null;
 		const condition = parseOperationCondition(ctx);
-		let text = ctx.done || ctx.peek.prefix(' ') ? null : parseText(ctx);
+		let text = ctx.done || /\s/.test(ctx.peek.next(1)) ? null : parseText(ctx);
 
 		// It's possible that the text could be misinterpreted as the field.
 		// Correct for that.
-		if (text == null && condition == null) {
-			text = field;
+		if (condition == null && field != null) {
+			text = text == null ? field : field + text;
 			field = null;
-		}
-
-		// Throw if there's nothing.
-		if (text == '' && field == '' && effect == null && condition == null) {
-			throw new QuerySyntaxError(ctx, 'Unexpected end');
 		}
 
 		// Throw if there's no search text.
@@ -106,7 +102,7 @@ export function parseOperationEffect(ctx: QueryParserContext): SearchEffect | nu
 		default:
 			throw new QuerySyntaxError(
 				ctx,
-				`Unexpected symbol \`${matches[1]}\`. Did you mean \`-\`, \`+\`, or \`&\`?`,
+				`Unexpected symbol \`${matches[0]}\`. Did you mean \`-\`, \`+\`, or \`&\`?`,
 			);
 	}
 }
@@ -210,12 +206,22 @@ export function parseText(ctx: QueryParserContext): string {
 				continue;
 			}
 
-			// The match is a space character.
-			if (chr === ' ') {
+			// The match is a whitespace character.
+			if (/\s/.test(chr)) {
 				if (!isQuoted) break;
 				ctx.take.next(chr.length);
-				parts.push(' ');
+				parts.push(chr);
 				continue;
+			}
+
+			// The match is a colon.
+			if (chr === ':') {
+				if (isQuoted) {
+					ctx.take.next(chr.length);
+					parts.push(':');
+					continue;
+				}
+				throw new QuerySyntaxError(ctx, `Unexpected symbol \`${chr}\``);
 			}
 
 			// The match is a quote.
@@ -262,6 +268,7 @@ export function parseEscapeSequence(ctx: QueryParserContext): string {
 			case '"':
 			case "'":
 			case ' ':
+			case ':':
 				return chr;
 			case 'n':
 				return '\n';
@@ -280,7 +287,7 @@ export function parseEscapeSequence(ctx: QueryParserContext): string {
 					return hexStringToCharacter(ctx, ctx.take.next(4));
 				}
 
-				const [matches] = ctx.take.findLongestRegex(/\{([^}]+)\}/);
+				const [matches] = ctx.take.findLongestRegex(/\{([^}]+)\}/y);
 				if (matches == null) {
 					throw new QuerySyntaxError(ctx, 'Unexpected end of string while matching `{`');
 				}
@@ -303,13 +310,15 @@ export function hexStringToCharacter(ctx: QueryParserContext, hex: string): stri
 	}
 
 	const value = parseInt(hex, 16);
-	if (isNaN(value)) throw new QuerySyntaxError(ctx, `Invalid hex number \`${hex}\``);
-	return String.fromCharCode(value);
+	if (isNaN(value) || value < 0 || value > 0x10ffff) {
+		throw new QuerySyntaxError(ctx, `Invalid hex number \`${hex}\``);
+	}
+	return String.fromCodePoint(value);
 }
 
 export class QuerySyntaxError extends Error {
 	public constructor(ctx: QueryParserContext, message: string) {
-		super(`Error parsing ${ctx.stage ?? 'query'} at offset ${ctx.offset}: ${message}`);
+		super(`Error parsing ${ctx.stage.length > 0 ? ctx.stage.join(' > ') : 'query'} at offset ${ctx.offset}: ${message}`);
 	}
 }
 

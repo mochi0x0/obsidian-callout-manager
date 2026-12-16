@@ -45,7 +45,7 @@ export function includes(
 	for (const [text, bit] of index) {
 		if (text.includes(textToInclude)) {
 			mask |= 1n << BigInt(bit);
-			scores[bit] += textToInclude.length / text.length;
+			scores[bit] += text.length === 0 ? (textToInclude.length === 0 ? 1 : 0) : textToInclude.length / text.length;
 		}
 	}
 
@@ -59,9 +59,9 @@ export function equals(index: ReadonlySearchIndexColumn, textToHave: NormalizedV
 	let mask = 0n;
 
 	for (const [text, bit] of index) {
-		if (text.includes(textToHave)) {
+		if (text === textToHave) {
 			mask |= 1n << BigInt(bit);
-			scores[bit] += textToHave.length / text.length;
+			scores[bit] += text.length === 0 ? (textToHave.length === 0 ? 1 : 0) : textToHave.length / text.length;
 		}
 	}
 
@@ -81,7 +81,7 @@ export function startsWith(
 	for (const [text, bit] of index) {
 		if (text.startsWith(textToStart)) {
 			mask |= 1n << BigInt(bit);
-			scores[bit] += textToStart.length / text.length;
+			scores[bit] += text.length === 0 ? (textToStart.length === 0 ? 1 : 0) : textToStart.length / text.length;
 		}
 	}
 

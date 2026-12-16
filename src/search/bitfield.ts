@@ -32,14 +32,16 @@ export namespace BitField {
 	 * @benchmark https://jsperf.app/gepiye
 	 */
 	export function scanMostSignificant(field: BitField): BitPosition {
-		const MASK = ~0xFFFFFFFFn;
+		const MASK = ~0xffffffffn;
 
 		let offset = 0;
-		for (let a = field as bigint; (a & MASK) > 0; a >>= 32n) {
+		let a = field as bigint;
+		while ((a & MASK) > 0n) {
+			a >>= 32n;
 			offset += 32;
 		}
 
-		return (offset + (31 - Math.clz32(Number(field)))) as BitPosition;
+		return (offset + (31 - Math.clz32(Number(a)))) as BitPosition;
 	}
 
 	/**
@@ -102,6 +104,7 @@ export type BitPosition = WithBrand<number, 'IndexBitPosition'>;
  */
 export class BitPositionRegistry {
 	private recycled: Array<BitPosition> = [];
+	private recycledSet: Set<BitPosition> = new Set();
 	private next: BitPosition = 0 as BitPosition;
 	private asField: BitField = 0n as BitField;
 
@@ -123,14 +126,15 @@ export class BitPositionRegistry {
 	 * Claims a bit from the registry.
 	 */
 	public claim(): BitPosition {
-		const { recycled } = this;
+		const { recycled, recycledSet } = this;
 
 		// Claim the next bit.
-		const claimed = (recycled.length > 0) ? recycled.pop() : (this.next++);
+		const claimed = (recycled.length > 0 ? recycled.pop() : this.next++) as BitPosition;
+		recycledSet.delete(claimed);
 
 		// Update the field.
-		this.asField = BitField.or(this.asField, BitField.fromPosition(claimed as BitPosition));
-		return claimed as BitPosition;
+		this.asField = BitField.or(this.asField, BitField.fromPosition(claimed));
+		return claimed;
 	}
 
 	/**
@@ -138,9 +142,13 @@ export class BitPositionRegistry {
 	 * @param position The position to relinquish.
 	 */
 	public relinquish(position: BitPosition): void {
-		const { recycled } = this;
+		const { recycled, recycledSet } = this;
+		if (position < 0 || position >= this.next || recycledSet.has(position)) {
+			return;
+		}
 
 		// Recycle the bit.
+		recycledSet.add(position);
 		recycled.push(position);
 		this.asField = BitField.andNot(this.asField, BitField.fromPosition(position));
 	}

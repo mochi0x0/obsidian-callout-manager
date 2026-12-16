@@ -1,6 +1,6 @@
 import { BitField } from './bitfield';
 import { SearchCondition } from './condition';
-import { SearchEffect } from './effect';
+import { SearchEffect, remove as effectRemove } from './effect';
 import { ColumnDescription, ReadonlySearchIndex, SearchIndex } from './search-index';
 
 /**
@@ -56,7 +56,8 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 	private readonly indexedItems: SearchItem<T>[];
 	public readonly index: SearchIndex<Columns>;
 
-	private currentMask: BitField;
+	private currentItemMask: BitField;
+	private allItemsMask: BitField;
 	private currentResults: null | ReadonlyArray<T>;
 	private currentScores: Float32Array;
 
@@ -76,7 +77,8 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 		this.fnIndex = options.indexItem;
 
 		// Initial values.
-		this.currentMask = 0n as BitField;
+		this.currentItemMask = 0n as BitField;
+		this.allItemsMask = 0n as BitField;
 		this.currentResults = null;
 		this.currentScores = new Float32Array(0);
 		this.reusableCurrentScoresBuffer = new Float32Array(0);
@@ -84,7 +86,7 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 		// Create the compare function.
 		this.fnCompare =
 			(options.resultRanking ?? true) === false
-				? (a, b) => suppliedFnCompare(a.value, b.value)
+				? (a, b) => suppliedFnCompare(b.value, a.value)
 				: (a, b) => {
 						const delta = b.score - a.score; // Sort higher to the top.
 						if (delta !== 0) return delta;
@@ -100,15 +102,24 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 	 */
 	public addItems(items: ReadonlyArray<Readonly<T>>): void {
 		const { index, indexedItems } = this;
+		this.currentResults = null;
 
 		// Index the items.
+		let addedMask = 0n as BitField;
 		for (const item of items) {
+			const itemIndex = indexedItems.length;
 			const mask = this.fnIndex(item, index);
 			indexedItems.push({
 				value: item,
 				mask,
 				score: 0,
 			});
+			addedMask = (addedMask | (1n << BigInt(itemIndex))) as BitField;
+		}
+
+		this.allItemsMask = (this.allItemsMask | addedMask) as BitField;
+		if (this.resetToAll) {
+			this.currentItemMask = (this.currentItemMask | addedMask) as BitField;
 		}
 
 		// Resize the score arrays if needed.
@@ -122,10 +133,9 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 	}
 
 	public reset(): void {
-		const { index } = this;
-		this.currentMask = this.resetToAll ? index.bitfield : (0n as BitField);
+		this.currentItemMask = this.resetToAll ? this.allItemsMask : (0n as BitField);
 		this.currentResults = null;
-		this.currentScores = new Float32Array(index.size);
+		this.currentScores.fill(0);
 	}
 
 	public search(
@@ -140,16 +150,27 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 
 		// Run the search.
 		const column = this.index.column(property);
-		const searchResult = condition(column, column.normalize(text), newScores);
+		const valueMatchMask = condition(column, column.normalize(text), newScores);
+
+		// Map matching values to matching items.
+		let itemMatchMask = 0n as BitField;
+		const { indexedItems } = this;
+		for (let i = 0; i < indexedItems.length; i++) {
+			if ((indexedItems[i].mask & valueMatchMask) > 0n) {
+				itemMatchMask = (itemMatchMask | (1n << BigInt(i))) as BitField;
+			}
+		}
 
 		// Adjust the search mask.
-		this.currentMask = effect(this.currentMask, searchResult);
+		this.currentItemMask = effect(this.currentItemMask, itemMatchMask);
 
 		// Adjust the search scores.
-		const scoreWeight = weight ?? 1;
-		const scores = this.currentScores;
-		for (let i = 0, end = scores.length; i < end; i++) {
-			scores[i] += newScores[i] * scoreWeight;
+		if (effect !== effectRemove) {
+			const scoreWeight = weight ?? 1;
+			const scores = this.currentScores;
+			for (let i = 0, end = scores.length; i < end; i++) {
+				scores[i] += newScores[i] * scoreWeight;
+			}
 		}
 	}
 
@@ -158,8 +179,13 @@ export class Search<T, Columns extends string> implements SealedSearch<T, Column
 		if (cached != null) return cached;
 
 		// Filter all the items to only include the ones that were selected.
-		const { currentMask, currentScores, fnCompare } = this;
-		const results = this.indexedItems.filter(({ mask }) => (currentMask & mask) > 0n);
+		const { currentItemMask, currentScores, fnCompare, indexedItems } = this;
+		const results: SearchItem<T>[] = [];
+		for (let i = 0; i < indexedItems.length; i++) {
+			if ((currentItemMask & (1n << BigInt(i))) !== 0n) {
+				results.push(indexedItems[i]);
+			}
+		}
 
 		// Add the scores to the items.
 		results.forEach((item) => {

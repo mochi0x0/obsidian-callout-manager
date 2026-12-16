@@ -58,7 +58,7 @@ export function calloutSearch<
 		casefold,
 		unicode,
 		trimmed,
-		(v) => v.replace(/[ -_.]+/g, '-'),
+		(v) => v.replace(/[ \-_.]+/g, '-'),
 	]);
 
 	const standardSorting = combinedComparison<Callout>([compareColor, compareId]);
@@ -67,7 +67,7 @@ export function calloutSearch<
 		.withColumn('icon', 'icon', standardNormalization)
 		.withColumn('from', sourceGetter, standardNormalization)
 		.withColumn('snippet', snippetGetter, standardNormalization)
-		.withMetadata((callout) => (preview == null ? {} : { preview: preview(callout) }))
+		.withMetadata((callout) => (preview == null ? { callout } : { callout, preview: preview(callout) }))
 		.withInclusiveDefaults(true)
 		.withSorting(standardSorting)
 		.build();
