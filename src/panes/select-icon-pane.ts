@@ -134,7 +134,8 @@ export class SelectIconPane extends UIPane<void> {
 		const { containerEl } = this;
 
 		// Add the icons.
-		const gridEl = document.createDocumentFragment().createDiv({ cls: 'calloutmanager-icon-picker' });
+		const gridEl = containerEl.ownerDocument.createElement('div');
+		gridEl.className = 'calloutmanager-icon-picker';
 		for (const icon of this.searchResults) {
 			if (icon.component == null) {
 				icon.component = new IconPreviewComponent(gridEl).setIcon(icon.id).componentEl;
@@ -144,16 +145,20 @@ export class SelectIconPane extends UIPane<void> {
 		}
 
 		// Add a delegated click listener.
-		gridEl.addEventListener('click', ({ targetNode }) => {
-			for (; targetNode != null && targetNode !== gridEl; targetNode = targetNode.parentElement) {
-				if (!(targetNode instanceof HTMLElement)) continue;
-				const iconId = targetNode.getAttribute('data-icon-id');
-				if (iconId != null) {
-					recentIcons.add(iconId);
-					this.nav.close();
-					this.onChoose(iconId);
-					return;
-				}
+		gridEl.addEventListener('click', (evt) => {
+			const rawTarget = evt.target as Node | null;
+			const targetEl =
+				rawTarget == null
+					? null
+					: rawTarget.nodeType === Node.ELEMENT_NODE
+						? (rawTarget as Element)
+						: rawTarget.parentElement;
+			const iconEl = targetEl?.closest('[data-icon-id]');
+			const iconId = iconEl?.getAttribute('data-icon-id');
+			if (iconId != null) {
+				recentIcons.add(iconId);
+				this.nav.close();
+				this.onChoose(iconId);
 			}
 		});
 

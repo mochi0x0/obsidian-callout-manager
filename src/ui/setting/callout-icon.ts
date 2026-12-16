@@ -35,7 +35,12 @@ export class CalloutIconSetting extends Setting {
 			this.buttonComponent = btn;
 			btn.onClick(() => {
 				getNav().open(
-					new SelectIconPane(plugin, '选择图标', { onChoose: (icon) => this.onChanged?.(icon) }),
+					new SelectIconPane(plugin, '选择图标', {
+						onChoose: (icon) => {
+							this.setIcon(icon);
+							this.onChanged?.(icon);
+						},
+					}),
 				);
 			});
 		});
@@ -43,7 +48,10 @@ export class CalloutIconSetting extends Setting {
 		this.components.push(
 			new ResetButtonComponent(this.controlEl).then((btn) => {
 				this.resetComponent = btn;
-				btn.onClick(() => this.onChanged?.(undefined));
+				btn.onClick(() => {
+					this.onChanged?.(undefined);
+					this.setIcon(undefined);
+				});
 			}),
 		);
 
@@ -63,9 +71,10 @@ export class CalloutIconSetting extends Setting {
 
 		// Update components.
 		if (iconExists) {
+			this.buttonComponent.setButtonText('');
 			this.buttonComponent.setIcon(iconName);
 		} else {
-			this.buttonComponent.setButtonText(iconExists ? '' : `（缺少图标：${iconName}）`);
+			this.buttonComponent.setButtonText(`（缺少图标：${iconName}）`);
 		}
 
 		this.resetComponent.setDisabled(isDefault).setTooltip(isDefault ? '' : '重置图标');

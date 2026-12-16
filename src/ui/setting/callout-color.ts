@@ -1,4 +1,4 @@
-import { ColorComponent, DropdownComponent, ExtraButtonComponent, Setting } from 'obsidian';
+import { ColorComponent, ExtraButtonComponent, Setting } from 'obsidian';
 
 import { Callout } from '&callout';
 import { getColorFromCallout } from '&callout-util';
@@ -14,7 +14,7 @@ import { defaultColors } from '../../default_colors.json';
 export class CalloutColorSetting extends Setting {
 	private readonly callout: Callout;
 	private colorComponent!: ColorComponent;
-	private dropdownComponent!: DropdownComponent;
+	private swatchButtons: Map<string, HTMLButtonElement>;
 	private resetComponent!: ExtraButtonComponent;
 
 	private isDefault: boolean;
@@ -26,6 +26,8 @@ export class CalloutColorSetting extends Setting {
 		this.onChanged = undefined;
 		this.callout = callout;
 		this.isDefault = true;
+		this.swatchButtons = new Map();
+		this.settingEl.classList.add('calloutmanager-color-setting');
 
 		// Create the setting archetype.
 		this.addColorPicker((picker) => {
@@ -35,33 +37,39 @@ export class CalloutColorSetting extends Setting {
 				const { r, g, b } = this.getColor();
 				const rgbString = `${r}, ${g}, ${b}`;
 				this.isDefault = false;
-				this.dropdownComponent.setValue(rgbString in defaultColors ? rgbString : '');
+				this.updateSwatchSelection(rgbString);
 				this.resetComponent.setDisabled(false).setTooltip('重置颜色');
 				this.onChanged?.(rgbString);
 			});
 		});
 
-		this.dropdownComponent = new DropdownComponent(this.controlEl).then((dropdown) => {
-			// If the rgb string is in the default_colors keys, then change dropdown.
-			dropdown.addOptions(defaultColors);
-			dropdown.onChange((value: string) => {
-				this.setColorString(value);
-				const { r, g, b } = this.getColor();
-				this.onChanged?.(`${r}, ${g}, ${b}`);
-			});
-		});
-
-		this.components.push(this.dropdownComponent);
-
 		this.components.push(
 			new ResetButtonComponent(this.controlEl).then((btn) => {
 				this.resetComponent = btn;
 				btn.onClick(() => {
-					this.setColor(undefined);
 					this.onChanged?.(undefined);
+					this.setColor(undefined);
 				});
 			}),
 		);
+
+		const swatchesEl = this.settingEl.createDiv({ cls: 'calloutmanager-color-swatches' });
+		for (const [rgbKey, name] of Object.entries(defaultColors)) {
+			const swatchBtn = swatchesEl.createEl('button', {
+				cls: 'calloutmanager-color-swatch',
+				attr: {
+					type: 'button',
+					'data-color': rgbKey,
+					'aria-label': name,
+				},
+			});
+			swatchBtn.style.setProperty('--swatch-color', `rgb(${rgbKey})`);
+			swatchBtn.addEventListener('click', () => {
+				this.setColorString(rgbKey);
+				this.onChanged?.(rgbKey);
+			});
+			this.swatchButtons.set(rgbKey, swatchBtn);
+		}
 
 		this.setColor(undefined);
 	}
@@ -106,16 +114,16 @@ export class CalloutColorSetting extends Setting {
 			this.suppressChange = false;
 		}
 
-		// Update dropdown menu if it matches current color
-		if (`${color.r}, ${color.g}, ${color.b}` in defaultColors) {
-			this.dropdownComponent.setValue(`${color.r}, ${color.g}, ${color.b}`);
-		} else {
-			this.dropdownComponent.setValue('');
-		}
-
+		this.updateSwatchSelection(`${color.r}, ${color.g}, ${color.b}`);
 		this.resetComponent.setDisabled(isDefault).setTooltip(isDefault ? '' : '重置颜色');
 
 		return this;
+	}
+
+	private updateSwatchSelection(rgbKey: string): void {
+		for (const [key, btn] of this.swatchButtons) {
+			btn.classList.toggle('is-selected', key === rgbKey);
+		}
 	}
 
 	public getColor(): RGB {
@@ -131,3 +139,44 @@ export class CalloutColorSetting extends Setting {
 		return this;
 	}
 }
+
+declare const STYLES: `
+	.calloutmanager-color-setting {
+		flex-wrap: wrap;
+		row-gap: var(--size-4-2);
+	}
+
+	.calloutmanager-color-swatches {
+		flex: 1 0 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-top: 2px;
+	}
+
+	.calloutmanager-color-swatch,
+	.calloutmanager-color-swatch:hover {
+		width: 22px;
+		height: 22px;
+		min-width: 0;
+		padding: 0;
+		margin: 0;
+		border: none;
+		border-radius: 999px;
+		background-color: var(--swatch-color);
+		box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.25);
+		cursor: pointer;
+		transition: transform 0.14s ease, box-shadow 0.14s ease;
+	}
+
+	.calloutmanager-color-swatch:hover {
+		transform: scale(1.12);
+	}
+
+	.calloutmanager-color-swatch.is-selected {
+		box-shadow:
+			inset 0 0 0 1px rgba(128, 128, 128, 0.2),
+			0 0 0 2px var(--background-primary),
+			0 0 0 3.5px var(--interactive-accent);
+	}
+`;

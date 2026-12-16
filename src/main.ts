@@ -1,4 +1,4 @@
-import { Editor, EditorPosition, MarkdownView, Notice, Plugin } from 'obsidian';
+import { Editor, EditorPosition, MarkdownView, Notice, Plugin, getIcon, setIcon } from 'obsidian';
 import { CustomStyleSheet, createCustomStyleSheet } from 'obsidian-extra';
 
 import { UISettingTab } from '&ui/paned-setting-tab';
@@ -382,6 +382,36 @@ export default class CalloutManagerPlugin extends Plugin {
 		const stylesheet = css.join('\n\n');
 		this.cssApplier.css = stylesheet;
 		this.calloutResolver.customStyleEl.textContent = stylesheet;
+		this.refreshOpenCalloutIcons();
+	}
+
+	private refreshOpenCalloutIcons(): void {
+		const docs = new Set<Document>([document]);
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			const doc = leaf.view?.containerEl?.ownerDocument;
+			if (doc != null) docs.add(doc);
+		});
+
+		for (const doc of docs) {
+			const view = doc.defaultView ?? window;
+			const calloutEls = doc.querySelectorAll('.markdown-source-view .callout[data-callout], .markdown-reading-view .callout[data-callout]');
+			for (const calloutEl of Array.from(calloutEls)) {
+				const rawIcon = view.getComputedStyle(calloutEl).getPropertyValue('--callout-icon').trim();
+				const iconName = rawIcon.replace(/^["']|["']$/g, '').trim();
+				if (!iconName || getIcon(iconName) == null) continue;
+
+				const iconEl = calloutEl.querySelector(':scope > .callout-title > .callout-icon') as HTMLElement | null;
+				if (iconEl == null) continue;
+
+				const svgEl = iconEl.querySelector('svg');
+				const normalizedName = iconName.startsWith('lucide-') ? iconName : `lucide-${iconName}`;
+				if (svgEl != null && (svgEl.classList.contains(iconName) || svgEl.classList.contains(normalizedName))) {
+					continue;
+				}
+
+				setIcon(iconEl, iconName);
+			}
+		}
 	}
 
 	/**

@@ -45,27 +45,33 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 	}
 
 	public render() {
-		const { callout, containerEl, appearance, plugin, nav } = this;
+		const { callout, containerEl, plugin, nav } = this;
 		const { colorDark, colorLight, otherChanges } = this.appearance;
 
 		new CalloutColorSetting(containerEl, callout)
 			.setName('深色模式颜色')
 			.setDesc('修改这个 Callout 在深色模式下的颜色。')
 			.setColorString(colorDark)
-			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...appearance, colorDark: color }));
+			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...this.appearance, colorDark: color }));
 
 		new CalloutColorSetting(containerEl, callout)
 			.setName(`浅色模式颜色`)
 			.setDesc(`修改这个 Callout 在浅色模式下的颜色。`)
 			.setColorString(colorLight)
-			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...appearance, colorLight: color }));
+			.onChange((color) => this.setAppearanceOrChangeToUnified({ ...this.appearance, colorLight: color }));
 
 		new CalloutIconSetting(containerEl, callout, plugin, () => nav)
 			.setName('图标')
 			.setDesc('修改这个 Callout 的图标。')
 			.setIcon(otherChanges.icon)
-			.onChange((icon) =>
-				this.setAppearanceOrChangeToUnified({ ...appearance, otherChanges: { ...otherChanges, icon } }),
-			);
+			.onChange((icon) => {
+				const nextOtherChanges = { ...this.appearance.otherChanges };
+				if (icon === undefined) {
+					delete nextOtherChanges.icon;
+				} else {
+					nextOtherChanges.icon = icon;
+				}
+				this.setAppearanceOrChangeToUnified({ ...this.appearance, otherChanges: nextOtherChanges });
+			});
 	}
 }

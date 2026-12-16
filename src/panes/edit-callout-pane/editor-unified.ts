@@ -36,7 +36,9 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 			.setName('颜色')
 			.setDesc('修改这个 Callout 的颜色。')
 			.setColorString(color)
-			.onChange((color) => setAppearance({ type: 'unified', otherChanges, color }));
+			.onChange((nextColor) =>
+				setAppearance({ type: 'unified', otherChanges: this.appearance.otherChanges, color: nextColor }),
+			);
 
 		new Setting(containerEl)
 			.setName(`配色方案`)
@@ -46,12 +48,13 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 					.setClass('clickable-icon')
 					.setIcon('lucide-sun-moon')
 					.onClick(() => {
-						const currentColor = color ?? callout.color;
+						const { color: activeColor, otherChanges: activeOtherChanges } = this.appearance;
+						const currentColor = activeColor ?? this.callout.color;
 						setAppearance({
 							type: 'per-scheme',
 							colorDark: currentColor,
 							colorLight: currentColor,
-							otherChanges,
+							otherChanges: activeOtherChanges,
 						} as PerSchemeAppearance);
 					}),
 			);
@@ -60,6 +63,15 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 			.setName('图标')
 			.setDesc('修改这个 Callout 的图标。')
 			.setIcon(otherChanges.icon)
-			.onChange((icon) => setAppearance({ type: 'unified', color, otherChanges: { ...otherChanges, icon } }));
+			.onChange((icon) => {
+				const { color: activeColor, otherChanges: activeOtherChanges } = this.appearance;
+				const nextOtherChanges = { ...activeOtherChanges };
+				if (icon === undefined) {
+					delete nextOtherChanges.icon;
+				} else {
+					nextOtherChanges.icon = icon;
+				}
+				setAppearance({ type: 'unified', color: activeColor, otherChanges: nextOtherChanges });
+			});
 	}
 }

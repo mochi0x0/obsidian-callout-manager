@@ -89,9 +89,11 @@ export class EditCalloutPanePreview {
 	protected refreshPreviewIcon(): void {
 		const { iconEl, calloutEl } = this.preview;
 
-		if (window.document.contains(this.sectionEl)) {
-			const icon = window.getComputedStyle(calloutEl).getPropertyValue('--callout-icon').trim();
-			const iconSvg = getIcon(icon) ?? document.createElement('svg');
+		if (this.sectionEl.isConnected) {
+			const view = this.sectionEl.ownerDocument.defaultView ?? window;
+			const rawIcon = view.getComputedStyle(calloutEl).getPropertyValue('--callout-icon').trim();
+			const icon = rawIcon.replace(/^["']|["']$/g, '').trim();
+			const iconSvg = getIcon(icon) ?? this.sectionEl.ownerDocument.createElement('svg');
 
 			iconEl.empty();
 			iconEl.appendChild(iconSvg);

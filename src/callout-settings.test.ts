@@ -19,4 +19,10 @@ describe('calloutSettingsToCSS', () => {
 			'.callout[data-callout="abstract"] {\n\t--callout-color: rgb(1, 2, 3)\n}',
 		);
 	});
+
+	test('outputs both color and icon CSS variables', () => {
+		expect(
+			calloutSettingsToCSS('tip', [{ changes: { color: '79, 115, 168', icon: 'lucide-star' } }], ENV),
+		).toBe('.callout[data-callout="tip"] {\n\t--callout-color: rgb(79, 115, 168);\n\t--callout-icon: lucide-star\n}');
+	});
 });
