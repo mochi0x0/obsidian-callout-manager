@@ -87,6 +87,10 @@ export class UIPaneLayers {
 		this.setPaneVariables(oldPane, false);
 		oldPane.onClose(options?.cancelled ?? false);
 		if (!noDisplay) {
+			const activeEl = this.containerEl.ownerDocument?.activeElement as HTMLElement | null;
+			if (activeEl != null && this.containerEl.contains(activeEl) && typeof activeEl.blur === 'function') {
+				activeEl.blur();
+			}
 			this.containerEl.empty();
 		}
 

@@ -126,7 +126,7 @@ export class CalloutPreviewComponent extends Component {
 			return this;
 		}
 
-		calloutEl.style.setProperty('--callout-color', `${color.r}, ${color.g}, ${color.b}`);
+		calloutEl.style.setProperty('--callout-color', `rgb(${color.r}, ${color.g}, ${color.b})`);
 		return this;
 	}
 
@@ -209,7 +209,7 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 		this.customStyleEl = shadowHead.createEl('style', { attr: { 'data-custom-styles': 'true' } });
 
 		// Create a fake DOM tree inside the shadow body to host the callout.
-		shadowBody.classList.add(`theme-${colorScheme}`, 'obsidian-app');
+		syncBodyClasses(shadowBody, colorScheme, (containerEl?.doc ?? window.document).body);
 		const viewContentEl = shadowBody
 			.createDiv({ cls: 'app-container' })
 			.createDiv({ cls: 'horizontal-main-container' })
@@ -237,6 +237,7 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 	 * Replaces the `<style>` elements used by the isolated callout preview with the latest ones.
 	 */
 	public updateStyles(): typeof this {
+		syncBodyClasses(this.shadowBody, this.getColorScheme(), (this.shadowHostEl.doc ?? window.document).body);
 		return this.updateStylesWith(
 			getCurrentStyles(this.shadowHostEl.doc)
 				.filter((e) => e.tagName === 'STYLE')
@@ -298,10 +299,12 @@ export class IsolatedCalloutPreviewComponent extends CalloutPreviewComponent {
 	 * @param colorScheme The color scheme to use.
 	 */
 	public setColorScheme(colorScheme: 'dark' | 'light'): typeof this {
-		const { classList } = this.shadowBody;
-		classList.toggle('theme-dark', colorScheme === 'dark');
-		classList.toggle('theme-light', colorScheme === 'light');
+		syncBodyClasses(this.shadowBody, colorScheme, (this.shadowHostEl.doc ?? window.document).body);
 		return this;
+	}
+
+	private getColorScheme(): 'dark' | 'light' {
+		return this.shadowBody.classList.contains('theme-dark') ? 'dark' : 'light';
 	}
 
 	/**
@@ -438,5 +441,16 @@ const SHADOW_DOM_RESET_STYLES = `
 body {
 	background-color: transparent !important;
 	contain: none;
+	height: auto !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	overflow: visible !important;
 }
 `;
+
+function syncBodyClasses(shadowBody: HTMLBodyElement, colorScheme: 'dark' | 'light', hostBody: HTMLElement | null): void {
+	shadowBody.className = hostBody?.className ?? '';
+	shadowBody.classList.remove('theme-dark', 'theme-light');
+	shadowBody.classList.add(`theme-${colorScheme}`, 'obsidian-app');
+}

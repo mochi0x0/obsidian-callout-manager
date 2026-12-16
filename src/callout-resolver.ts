@@ -1,6 +1,7 @@
 import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { CalloutID } from '&callout';
+import { parseCalloutColor } from '&color';
 
 import { IsolatedCalloutPreviewComponent } from '&ui/component/callout-preview';
 import { App } from 'obsidian';
@@ -13,6 +14,7 @@ export class CalloutResolver {
 	private readonly obsidianApp: App;
 	private readonly hostElement: HTMLElement;
 	private readonly calloutPreview: IsolatedCalloutPreviewComponent;
+	private readonly colorProbeEl: HTMLElement;
 
 	public constructor(app: App) {
 		this.obsidianApp = app;
@@ -28,6 +30,10 @@ export class CalloutResolver {
 		});
 
 		this.calloutPreview.resetStylePropertyOverrides();
+
+		this.colorProbeEl = this.calloutPreview.calloutEl.createDiv();
+		this.colorProbeEl.style.setProperty('display', 'none');
+		this.colorProbeEl.style.setProperty('color', 'var(--callout-color)');
 	}
 
 	/**
@@ -78,10 +84,21 @@ export class CalloutResolver {
 	 * @returns The callout icon and color.
 	 */
 	public getCalloutProperties(id: CalloutID): { icon: string; color: string } {
-		return this.getCalloutStyles(id, (styles) => ({
-			icon: styles.getPropertyValue('--callout-icon').trim(),
-			color: styles.getPropertyValue('--callout-color').trim(),
-		}));
+		return this.getCalloutStyles(id, (styles) => {
+			const rawColor = styles.getPropertyValue('--callout-color').trim();
+			let color = rawColor;
+			if (rawColor !== '' && parseCalloutColor(rawColor) == null) {
+				const probedColor = window.getComputedStyle(this.colorProbeEl).color.trim();
+				if (parseCalloutColor(probedColor) != null) {
+					color = probedColor;
+				}
+			}
+
+			return {
+				icon: styles.getPropertyValue('--callout-icon').trim(),
+				color,
+			};
+		});
 	}
 
 	public get customStyleEl(): HTMLStyleElement {

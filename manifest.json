@@ -1,8 +1,8 @@
 {
 	"id": "callout-manager-local",
-	"version": "1.1.1",
+	"version": "1.1.2",
 	"description": "本地修改版：创建、管理并快速插入 Callout。",
-	"author": "Local",
+	"author": "coolmochi",
 	"name": "Callout Manager Local",
 	"minAppVersion": "1.0.0",
 	"isDesktopOnly": false

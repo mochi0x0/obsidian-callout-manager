@@ -139,6 +139,14 @@ export class EditCalloutPanePreview {
 	}
 
 	/**
+	 * Refreshes the preview icon without detaching the preview element.
+	 */
+	public refreshIcon(): void {
+		this.calloutHasIconReady = false;
+		this.refreshPreviewIcon();
+	}
+
+	/**
 	 * Attaches the preview to a container.
 	 * @param containerEl The container element.
 	 */
@@ -152,14 +160,10 @@ export class EditCalloutPanePreview {
 }
 
 declare const STYLES: `
-	// Ensure the preview takes a certain height.
+	// Ensure the preview doesn't unnecessarily push settings below the fold.
 	.calloutmanager-edit-callout-preview {
-		padding-bottom: var(--size-4-8);
-		min-height: 14em;
-
-		body.is-mobile & {
-			min-height: 35vh;
-		}
+		padding-bottom: var(--size-4-4);
+		min-height: 0;
 	}
 
 	// The text box that allows the preview to be changed.

@@ -130,6 +130,33 @@ export function parseColor(color: string): RGB | RGBA | null {
 }
 
 /**
+ * Parses a `--callout-color` CSS value (either a standard `#hex` / `rgb()` / `rgba()` color
+ * or a legacy comma-delimited RGB triplet) into an {@link RGB} color.
+ */
+export function parseCalloutColor(color: string): RGB | null {
+	const trimmed = color.trim();
+	if (!trimmed) return null;
+
+	const parsed = parseColor(trimmed) ?? parseColorRGB(`rgb(${trimmed})`);
+	if (parsed === null) return null;
+
+	return { r: parsed.r, g: parsed.g, b: parsed.b };
+}
+
+/**
+ * Normalizes a callout color setting value into a standard CSS color string.
+ * Legacy comma-delimited RGB triplets (e.g. `208, 181, 48`) are wrapped in `rgb(...)`.
+ */
+export function toCssColor(color: string): string {
+	const trimmed = color.trim();
+	if (parseColorRGB(`rgb(${trimmed})`) !== null) {
+		return `rgb(${trimmed})`;
+	}
+
+	return trimmed;
+}
+
+/**
  * Parses a `rgb()` CSS color into RGB components.
  *
  * @param color The color string.

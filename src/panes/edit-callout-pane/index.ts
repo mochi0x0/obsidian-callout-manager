@@ -25,6 +25,7 @@ export class EditCalloutPane extends UIPane {
 	private callout: Callout;
 
 	private previewSection: EditCalloutPanePreview;
+	private infoContainerEl: HTMLElement;
 	private appearanceEditorContainerEl: HTMLElement;
 	private appearanceEditorEl: HTMLElement;
 	private appearanceEditor!: AppearanceEditor<Appearance>;
@@ -47,6 +48,7 @@ export class EditCalloutPane extends UIPane {
 
 		// Create the preview.
 		this.previewSection = new EditCalloutPanePreview(plugin, this.callout, false);
+		this.infoContainerEl = document.createElement('div');
 
 		// Create the misc editor.
 		this.miscEditorContainerEl = document.createElement('div');
@@ -95,6 +97,7 @@ export class EditCalloutPane extends UIPane {
 	}
 
 	protected onSetAppearance(appearance: Appearance) {
+		const editorTypeChanged = appearance.type !== this.appearance?.type;
 		this.changeAppearanceEditor(appearance);
 		const newSettings = this.appearanceEditor.toSettings();
 		const { callout } = this;
@@ -108,24 +111,31 @@ export class EditCalloutPane extends UIPane {
 		callout.color = color;
 		callout.icon = icon;
 
-		// Rerender to show what changed.
+		// Rerender preview and info in place so active input controls are not destroyed mid-interaction.
 		this.previewSection.changeSettings(newSettings);
+		this.previewSection.refreshIcon();
+		this.renderInfoSection();
 
 		this.appearanceEditor.callout = callout;
-		this.appearanceEditorEl.empty();
-		this.appearanceEditor.render();
+		if (editorTypeChanged) {
+			this.appearanceEditorEl.empty();
+			this.appearanceEditor.render();
+		}
+	}
 
-		this.containerEl.empty();
-		this.display();
+	private renderInfoSection(): void {
+		this.infoContainerEl.empty();
+		renderInfo(this.plugin.app, this.callout, this.infoContainerEl);
 	}
 
 	/** @override */
 	public display(): void {
-		const { containerEl, previewSection, appearanceEditorContainerEl, miscEditorContainerEl } = this;
+		const { containerEl, previewSection, infoContainerEl, appearanceEditorContainerEl, miscEditorContainerEl } = this;
 
 		containerEl.empty();
 		previewSection.attach(containerEl);
-		renderInfo(this.plugin.app, this.callout, containerEl);
+		this.renderInfoSection();
+		containerEl.appendChild(infoContainerEl);
 		containerEl.appendChild(miscEditorContainerEl);
 		containerEl.appendChild(appearanceEditorContainerEl);
 	}

@@ -2,7 +2,7 @@ import { ColorComponent, DropdownComponent, ExtraButtonComponent, Setting } from
 
 import { Callout } from '&callout';
 import { getColorFromCallout } from '&callout-util';
-import { RGB, parseColorRGB } from '&color';
+import { RGB, parseCalloutColor } from '&color';
 
 import { ResetButtonComponent } from '&ui/component/reset-button';
 
@@ -18,6 +18,7 @@ export class CalloutColorSetting extends Setting {
 	private resetComponent!: ExtraButtonComponent;
 
 	private isDefault: boolean;
+	private suppressChange = false;
 	private onChanged: ((value: string | undefined) => void) | undefined;
 
 	public constructor(containerEl: HTMLElement, callout: Callout) {
@@ -30,8 +31,13 @@ export class CalloutColorSetting extends Setting {
 		this.addColorPicker((picker) => {
 			this.colorComponent = picker;
 			picker.onChange(() => {
+				if (this.suppressChange) return;
 				const { r, g, b } = this.getColor();
-				this.onChanged?.(`${r}, ${g}, ${b}`);
+				const rgbString = `${r}, ${g}, ${b}`;
+				this.isDefault = false;
+				this.dropdownComponent.setValue(rgbString in defaultColors ? rgbString : '');
+				this.resetComponent.setDisabled(false).setTooltip('重置颜色');
+				this.onChanged?.(rgbString);
 			});
 		});
 
@@ -40,6 +46,8 @@ export class CalloutColorSetting extends Setting {
 			dropdown.addOptions(defaultColors);
 			dropdown.onChange((value: string) => {
 				this.setColorString(value);
+				const { r, g, b } = this.getColor();
+				this.onChanged?.(`${r}, ${g}, ${b}`);
 			});
 		});
 
@@ -48,7 +56,10 @@ export class CalloutColorSetting extends Setting {
 		this.components.push(
 			new ResetButtonComponent(this.controlEl).then((btn) => {
 				this.resetComponent = btn;
-				btn.onClick(() => this.onChanged?.(undefined));
+				btn.onClick(() => {
+					this.setColor(undefined);
+					this.onChanged?.(undefined);
+				});
 			}),
 		);
 
@@ -57,7 +68,7 @@ export class CalloutColorSetting extends Setting {
 
 	/**
 	 * Sets the color string.
-	 * This only accepts comma-delimited RGB values.
+	 * This accepts standard CSS colors or comma-delimited RGB values.
 	 *
 	 * @param color The color (e.g. `255, 10, 25`) or undefined to reset the color to default.
 	 * @returns `this`, for chaining.
@@ -67,7 +78,7 @@ export class CalloutColorSetting extends Setting {
 			return this.setColor(undefined);
 		}
 
-		return this.setColor(parseColorRGB(`rgb(${color})`) ?? { r: 0, g: 0, b: 0 });
+		return this.setColor(parseCalloutColor(color) ?? { r: 0, g: 0, b: 0 });
 	}
 
 	/**
@@ -87,8 +98,13 @@ export class CalloutColorSetting extends Setting {
 			color = { r: color[0], g: color[1], b: color[2] };
 		}
 
-		// Update components.
-		this.colorComponent.setValueRgb(color);
+		// Update components without triggering onChange feedback loops.
+		this.suppressChange = true;
+		try {
+			this.colorComponent.setValueRgb(color);
+		} finally {
+			this.suppressChange = false;
+		}
 
 		// Update dropdown menu if it matches current color
 		if (`${color.r}, ${color.g}, ${color.b}` in defaultColors) {

@@ -3,7 +3,7 @@ import { getThemeManifest } from 'obsidian-extra';
 
 import { Callout, CalloutSource } from '&callout';
 import { getColorFromCallout } from '&callout-util';
-import { RGB, toHexRGB } from '&color';
+import { RGB, toCssColor, toHexRGB } from '&color';
 
 import DefaultColors from "../../default_colors.json";
 
@@ -75,7 +75,7 @@ function appendColorInfo(el: HTMLElement, callout: Callout): void {
 	el.createEl(
 		'code',
 		{ cls: 'calloutmanager-edit-callout--callout-color', text: describeColor(calloutColor) },
-		(colorEl) => colorEl.style.setProperty('--resolved-callout-color', callout.color),
+		(colorEl) => colorEl.style.setProperty('--resolved-callout-color', toCssColor(callout.color)),
 	);
 }
 
@@ -126,7 +126,7 @@ declare const STYLES: `
 	}
 
 	.calloutmanager-edit-callout--callout-color {
-		color: rgb(var(--resolved-callout-color));
+		color: var(--resolved-callout-color);
 	}
 
 	.calloutmanager-edit-callout--callout-id,

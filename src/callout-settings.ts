@@ -3,6 +3,7 @@ import { getCurrentColorScheme, getCurrentThemeID } from 'obsidian-extra';
 import { ThemeID } from 'obsidian-undocumented';
 
 import { CalloutID } from '&callout';
+import { toCssColor } from '&color';
 
 /**
  * Gets the current environment that callouts are under.
@@ -57,7 +58,7 @@ export function calloutSettingsToStyles(
 
 		// Build the styles.
 		const { changes } = setting;
-		if (changes.color != null) styles.push(`--callout-color: ${changes.color}`);
+		if (changes.color != null) styles.push(`--callout-color: ${toCssColor(changes.color)}`);
 		if (changes.icon != null) styles.push(`--callout-icon: ${changes.icon}`);
 		if (changes.customStyles != null) styles.push(changes.customStyles);
 	}

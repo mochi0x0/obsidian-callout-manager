@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
-import { parseColorHex, parseColorRGB, parseColorRGBA } from './color';
+import { parseCalloutColor, parseColorHex, parseColorRGB, parseColorRGBA, toCssColor } from './color';
 
 describe('parseColorRGB', () => {
 	test('rgb(i, i, i)', () => {
@@ -146,5 +146,43 @@ describe('parseColorHex', () => {
 		expect(parseColorHex(`#fffff`)).toBeNull();
 		expect(parseColorHex(`#fffffff`)).toBeNull();
 		expect(parseColorHex(`#fffffffff`)).toBeNull();
+	});
+});
+
+describe('parseCalloutColor', () => {
+	test('legacy rgb triplet', () => {
+		expect(parseCalloutColor('208, 181, 48')).toStrictEqual({ r: 208, g: 181, b: 48 });
+		expect(parseCalloutColor(' 82, 139, 212 ')).toStrictEqual({ r: 82, g: 139, b: 212 });
+	});
+
+	test('css rgb / rgba', () => {
+		expect(parseCalloutColor('rgb(208, 181, 48)')).toStrictEqual({ r: 208, g: 181, b: 48 });
+		expect(parseCalloutColor('rgba(82, 139, 212, 0.5)')).toStrictEqual({ r: 82, g: 139, b: 212 });
+	});
+
+	test('css hex', () => {
+		expect(parseCalloutColor('#56949f')).toStrictEqual({ r: 86, g: 148, b: 159 });
+		expect(parseCalloutColor('#f80')).toStrictEqual({ r: 255, g: 136, b: 0 });
+		expect(parseCalloutColor('#56949f80')).toStrictEqual({ r: 86, g: 148, b: 159 });
+	});
+
+	test('unsupported or invalid', () => {
+		expect(parseCalloutColor('')).toBeNull();
+		expect(parseCalloutColor('oklch(0.7 0.1 120)')).toBeNull();
+		expect(parseCalloutColor('not-a-color')).toBeNull();
+	});
+});
+
+describe('toCssColor', () => {
+	test('converts legacy rgb triplet to rgb()', () => {
+		expect(toCssColor('208, 181, 48')).toBe('rgb(208, 181, 48)');
+		expect(toCssColor(' 82, 139, 212 ')).toBe('rgb(82, 139, 212)');
+	});
+
+	test('preserves standard css colors', () => {
+		expect(toCssColor('#56949f')).toBe('#56949f');
+		expect(toCssColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+		expect(toCssColor('oklch(0.7 0.1 120)')).toBe('oklch(0.7 0.1 120)');
+		expect(toCssColor('var(--color-yellow)')).toBe('var(--color-yellow)');
 	});
 });

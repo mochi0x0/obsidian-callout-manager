@@ -74,21 +74,18 @@ export class ManageCalloutsPane extends UIPane {
 	}
 
 	protected onCalloutButtonClick(evt: MouseEvent) {
-		let id = null;
-		let action = null;
-		for (let target = evt.targetNode; target != null && (id == null || action == null); target = target?.parentElement) {
-			if (!(target instanceof Element)) continue;
+		const rawTarget = evt.target as Node | null;
+		const targetEl =
+			rawTarget == null
+				? null
+				: rawTarget.nodeType === Node.ELEMENT_NODE
+					? (rawTarget as Element)
+					: rawTarget.parentElement;
 
-			// Find the callout ID.
-			if (id == null) {
-				id = target.getAttribute('data-callout-manager-callout');
-			}
-
-			// Find the button action.
-			if (action == null) {
-				action = target.getAttribute('data-callout-manager-action');
-			}
-		}
+		const buttonEl = targetEl?.closest('button[data-callout-manager-action]');
+		const containerEl = buttonEl?.closest('[data-callout-manager-callout]');
+		const action = buttonEl?.getAttribute('data-callout-manager-action');
+		const id = containerEl?.getAttribute('data-callout-manager-callout');
 
 		// Do nothing if neither the callout nor action was found.
 		if (id == null || action == null) {
@@ -111,7 +108,8 @@ export class ManageCalloutsPane extends UIPane {
 	/** @override */
 	public display(): void {
 		// Create a content element to render into.
-		const contentEl = document.createDocumentFragment().createDiv();
+		const doc = this.containerEl.ownerDocument;
+		const contentEl = doc.createElement('div');
 		contentEl.addEventListener('click', this.onCalloutButtonClick.bind(this));
 
 		// Render the previews.

@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-callout-manager-local",
-	"version": "1.1.1",
+	"version": "1.1.2",
 	"description": "Local Obsidian callout manager build.",
 	"type": "module",
 	"exports": {
@@ -15,7 +15,7 @@
 	},
 	"keywords": [],
 	"author": {
-		"name": "Local"
+		"name": "coolmochi"
 	},
 	"license": "MIT",
 	"obsidianPlugin": {
