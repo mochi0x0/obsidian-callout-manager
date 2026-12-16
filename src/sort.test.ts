@@ -46,6 +46,30 @@ describe('compareColor', () => {
 		expect(compareColor(C('255, 255, 255'), C('invalid'))).toBeGreaterThan(0);
 		expect(compareColor(C('invalid'), C('127, 0, 0'))).toBeLessThan(0);
 	});
+
+	test('preserves strict weak ordering transitivity across close hues', () => {
+		const colors = [
+			C('255, 42, 0'),   // h ≈ 10
+			C('255, 115, 64'), // h ≈ 12, lower s+v
+			C('255, 158, 128'), // h ≈ 14, even lower s+v
+		];
+
+		for (let i = 0; i < colors.length; i++) {
+			expect(compareColor(colors[i], colors[i])).toBe(0);
+			for (let j = 0; j < colors.length; j++) {
+				expect(Math.sign(compareColor(colors[i], colors[j])) || 0).toBe(
+					-Math.sign(compareColor(colors[j], colors[i])) || 0,
+				);
+				for (let k = 0; k < colors.length; k++) {
+					const ab = compareColor(colors[i], colors[j]);
+					const bc = compareColor(colors[j], colors[k]);
+					const ac = compareColor(colors[i], colors[k]);
+					if (ab > 0 && bc > 0) expect(ac).toBeGreaterThan(0);
+					if (ab < 0 && bc < 0) expect(ac).toBeLessThan(0);
+				}
+			}
+		}
+	});
 });
 
 /**

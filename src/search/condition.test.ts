@@ -93,7 +93,16 @@ describe('equals', () => {
 		const equals = wrapCondition(col, _equals);
 
 		expect(equals('d')).toBe(col.fieldWhere());
+		expect(equals('fo')).toBe(col.fieldWhere());
 		expect(equals('fooz')).toBe(col.fieldWhere());
+	});
+
+	test('handles empty indexed value without NaN scores', () => {
+		const col = createColumn('');
+		const scores = new Float32Array(col.size);
+		const mask = _equals(col, col.normalize(''), scores);
+		expect(mask).toBe(1n);
+		expect(Number.isNaN(scores[0])).toBe(false);
 	});
 
 	test('scores', () => {

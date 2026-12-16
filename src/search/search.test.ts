@@ -57,4 +57,44 @@ describe('Search', () => {
 		s.search('test', startsWith, 'dog', filter);
 		expect(s.results).toStrictEqual(['dog', 'doge']);
 	});
+
+	test('multi-column filter, remove, addItems cache invalidation, and remove scoring', () => {
+		type Item = { id: string; tag: string };
+		const s = new Search<Item, 'id' | 'tag'>({
+			resetToAll: true,
+			resultRanking: true,
+			columns: { id: {}, tag: {} },
+			indexItem(item, index) {
+				return BitField.or(
+					BitField.fromPosition(index.column('id').add(item.id)),
+					BitField.fromPosition(index.column('tag').add(item.tag)),
+				);
+			},
+		});
+
+		const a = { id: 'note', tag: 'builtin' };
+		const b = { id: 'tip', tag: 'custom' };
+		s.addItems([a, b]);
+		expect(s.results).toStrictEqual([a, b]);
+
+		const c = { id: 'warn', tag: 'builtin' };
+		s.addItems([c]);
+		expect(s.results).toStrictEqual([a, b, c]);
+
+		// Cross-column AND filter
+		s.reset();
+		s.search('tag', equals, 'builtin', filter);
+		s.search('id', equals, 'note', filter);
+		expect(s.results).toStrictEqual([a]);
+
+		// Exclusion across columns
+		s.reset();
+		s.search('tag', equals, 'builtin', remove);
+		expect(s.results).toStrictEqual([b]);
+
+		// Remove must not contribute score
+		s.reset();
+		s.search('id', includes, 'note', remove);
+		expect(s.results).toStrictEqual([b, c]);
+	});
 });

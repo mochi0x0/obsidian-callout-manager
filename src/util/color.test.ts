@@ -43,6 +43,9 @@ describe('parseColorRGB', () => {
 		// Mixed percentages and values.
 		expect(parseColorRGB(`rgb( 10, 10, 10% )`)).toBeNull();
 		expect(parseColorRGB(`rgb( 10%, 10%, 10 )`)).toBeNull();
+
+		// Malformed numbers.
+		expect(parseColorRGB(`rgb(1.2.3, 4, 5)`)).toBeNull();
 	});
 
 	test('invalid(i, i, i)', () => {
@@ -91,6 +94,12 @@ describe('parseColorRGBA', () => {
 		// Boundary cases.
 		expect(parseColorRGBA(`rgba( 0, 0, 0 )`)).toStrictEqual({ r: 0, g: 0, b: 0, a: 255 });
 		expect(parseColorRGBA(`rgba( 255, 255, 255 )`)).toStrictEqual({ r: 255, g: 255, b: 255, a: 255 });
+	});
+
+	test('CSS Color 4 space-and-slash and 4-arg rgb', () => {
+		expect(parseColorRGBA(`rgb(10 20 30 / 0.5)`)).toStrictEqual({ r: 10, g: 20, b: 30, a: 127 });
+		expect(parseColorRGBA(`rgba(10 20 30 / 50%)`)).toStrictEqual({ r: 10, g: 20, b: 30, a: 127 });
+		expect(parseColorRGBA(`rgb(10, 20, 30, 0.5)`)).toStrictEqual({ r: 10, g: 20, b: 30, a: 127 });
 	});
 });
 
@@ -177,6 +186,7 @@ describe('toCssColor', () => {
 	test('converts legacy rgb triplet to rgb()', () => {
 		expect(toCssColor('208, 181, 48')).toBe('rgb(208, 181, 48)');
 		expect(toCssColor(' 82, 139, 212 ')).toBe('rgb(82, 139, 212)');
+		expect(toCssColor('255 128, 0')).toBe('rgb(255, 128, 0)');
 	});
 
 	test('preserves standard css colors', () => {
@@ -184,5 +194,6 @@ describe('toCssColor', () => {
 		expect(toCssColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
 		expect(toCssColor('oklch(0.7 0.1 120)')).toBe('oklch(0.7 0.1 120)');
 		expect(toCssColor('var(--color-yellow)')).toBe('var(--color-yellow)');
+		expect(toCssColor('1.2.3, 4, 5')).toBe('1.2.3, 4, 5');
 	});
 });

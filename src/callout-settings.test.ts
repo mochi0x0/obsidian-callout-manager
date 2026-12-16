@@ -2,27 +2,88 @@ import { describe, expect, test } from '@jest/globals';
 
 import { calloutSettingsToCSS } from './callout-settings';
 
-const ENV = { theme: '<default>', colorScheme: 'light' as const };
+const ENV_LIGHT = { theme: '<default>', colorScheme: 'light' as const };
+const ENV_DARK_MINIMAL = { theme: 'minimal', colorScheme: 'dark' as const };
 
 describe('calloutSettingsToCSS', () => {
 	test('converts legacy rgb triplet color to rgb()', () => {
-		const css = calloutSettingsToCSS('abstract', [{ changes: { color: '208, 181, 48' } }], ENV);
+		const css = calloutSettingsToCSS('abstract', [{ changes: { color: '208, 181, 48' } }], ENV_LIGHT);
 		expect(css).toBe('.callout[data-callout="abstract"] {\n\t--callout-color: rgb(208, 181, 48)\n}');
 	});
 
 	test('preserves standard CSS color strings', () => {
-		expect(calloutSettingsToCSS('abstract', [{ changes: { color: '#56949f' } }], ENV)).toBe(
+		expect(calloutSettingsToCSS('abstract', [{ changes: { color: '#56949f' } }], ENV_LIGHT)).toBe(
 			'.callout[data-callout="abstract"] {\n\t--callout-color: #56949f\n}',
 		);
 
-		expect(calloutSettingsToCSS('abstract', [{ changes: { color: 'rgb(1, 2, 3)' } }], ENV)).toBe(
+		expect(calloutSettingsToCSS('abstract', [{ changes: { color: 'rgb(1, 2, 3)' } }], ENV_LIGHT)).toBe(
 			'.callout[data-callout="abstract"] {\n\t--callout-color: rgb(1, 2, 3)\n}',
 		);
 	});
 
 	test('outputs both color and icon CSS variables', () => {
 		expect(
-			calloutSettingsToCSS('tip', [{ changes: { color: '79, 115, 168', icon: 'lucide-star' } }], ENV),
+			calloutSettingsToCSS('tip', [{ changes: { color: '79, 115, 168', icon: 'lucide-star' } }], ENV_LIGHT),
 		).toBe('.callout[data-callout="tip"] {\n\t--callout-color: rgb(79, 115, 168);\n\t--callout-icon: lucide-star\n}');
+	});
+
+	test('evaluates theme and colorScheme conditions', () => {
+		const settings = [
+			{ condition: { theme: 'minimal' }, changes: { icon: 'lucide-moon' } },
+			{ condition: { colorScheme: 'dark' as const }, changes: { color: '1, 2, 3' } },
+		];
+
+		expect(calloutSettingsToCSS('note', settings, ENV_LIGHT)).toBe('');
+		expect(calloutSettingsToCSS('note', settings, ENV_DARK_MINIMAL)).toBe(
+			'.callout[data-callout="note"] {\n\t--callout-icon: lucide-moon;\n\t--callout-color: rgb(1, 2, 3)\n}',
+		);
+	});
+
+	test('evaluates and / or condition combinators accurately', () => {
+		const andSetting = [
+			{
+				condition: { and: [{ theme: 'minimal' }, { colorScheme: 'dark' as const }] },
+				changes: { color: '#112233' },
+			},
+		];
+		expect(calloutSettingsToCSS('note', andSetting, ENV_LIGHT)).toBe('');
+		expect(calloutSettingsToCSS('note', andSetting, { theme: 'minimal', colorScheme: 'light' })).toBe('');
+		expect(calloutSettingsToCSS('note', andSetting, ENV_DARK_MINIMAL)).toBe(
+			'.callout[data-callout="note"] {\n\t--callout-color: #112233\n}',
+		);
+
+		const orSetting = [
+			{
+				condition: { or: [{ theme: 'minimal' }, { colorScheme: 'dark' as const }] },
+				changes: { icon: 'lucide-flame' },
+			},
+		];
+		expect(calloutSettingsToCSS('note', orSetting, ENV_LIGHT)).toBe('');
+		expect(calloutSettingsToCSS('note', orSetting, { theme: 'minimal', colorScheme: 'light' })).toBe(
+			'.callout[data-callout="note"] {\n\t--callout-icon: lucide-flame\n}',
+		);
+		expect(calloutSettingsToCSS('note', [] , ENV_LIGHT)).toBe('');
+		expect(calloutSettingsToCSS('note', [{ condition: { or: [] }, changes: { icon: 'lucide-x' } }], ENV_LIGHT)).toBe('');
+	});
+
+	test('escapes selector IDs and sanitizes CSS injection vectors', () => {
+		const css = calloutSettingsToCSS(
+			'a"b\\c',
+			[
+				{
+					changes: {
+						color: 'red; }\nbody { display: none',
+						icon: 'lucide-star;\n}',
+						customStyles: 'opacity: 0.9 } body { background: red }',
+					},
+				},
+			],
+			ENV_LIGHT,
+		);
+
+		expect(css).toContain('.callout[data-callout="a\\"b\\\\c"] {');
+		expect(css).toContain('--callout-color: red body  display: none');
+		expect(css).toContain('--callout-icon: lucide-star');
+		expect(css).not.toContain('} body');
 	});
 });

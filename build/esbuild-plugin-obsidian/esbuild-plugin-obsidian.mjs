@@ -36,7 +36,7 @@ export default function esbuildObsidian(options) {
 }
 
 async function ensureDir(dir) {
-	if (!(await access(dir).catch(() => false))) {
+	if (!(await access(dir).then(() => true, () => false))) {
 		await mkdir(dir, { recursive: true });
 	}
 }
@@ -61,7 +61,7 @@ function createManifest(packageJsonData) {
 }
 
 async function updateVersions(packageJsonData, file) {
-	const versions = (await access(file).catch(() => false)) ? JSON.parse(await readFile(file, 'utf8')) : {};
+	const versions = (await access(file).then(() => true, () => false)) ? JSON.parse(await readFile(file, 'utf8')) : {};
 
 	versions[packageJsonData.version] = packageJsonData.obsidianPlugin.minAppVersion;
 

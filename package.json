@@ -1,9 +1,10 @@
 {
 	"name": "obsidian-callout-manager-local",
-	"version": "1.1.4",
+	"version": "1.1.5",
 	"description": "Local Obsidian callout manager build.",
 	"type": "module",
 	"exports": {
+		"types": "./dist/api.d.ts",
 		"import": "./dist/api-esm.mjs",
 		"require": "./dist/api-cjs.js"
 	},

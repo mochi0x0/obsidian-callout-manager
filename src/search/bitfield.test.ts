@@ -22,6 +22,9 @@ describe('BitField', () => {
 		expect(BitField.scanMostSignificant(0b1n as BitField)).toBe(0);
 		expect(BitField.scanMostSignificant(0b10n as BitField)).toBe(1);
 		expect(BitField.scanMostSignificant(0b101n as BitField)).toBe(2);
+		expect(BitField.scanMostSignificant((1n << 32n) as BitField)).toBe(32);
+		expect(BitField.scanMostSignificant(((1n << 32n) | (1n << 5n)) as BitField)).toBe(32);
+		expect(BitField.scanMostSignificant((1n << 65n) as BitField)).toBe(65);
 	});
 
 
@@ -86,5 +89,20 @@ describe('BitPositionRegistry', () => {
 
 		// 10 claimed -> 2 reclaimed -> 1 claimed = 11.
 		expect(r.size).toBe(11);
+	});
+
+	test('relinquish ignores double-free and out-of-range positions', () => {
+		const r = new BitPositionRegistry();
+		const a = r.claim();
+		const b = r.claim();
+
+		r.relinquish(a);
+		r.relinquish(a);
+		r.relinquish(-1 as BitPosition);
+		r.relinquish(99 as BitPosition);
+
+		expect(r.claim()).toBe(a);
+		expect(r.claim()).toBe(2);
+		expect(b).toBe(1);
 	});
 });

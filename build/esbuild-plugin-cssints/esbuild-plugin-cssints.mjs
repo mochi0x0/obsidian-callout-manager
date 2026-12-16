@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'fs/promises';
-import { dirname, join, relative } from 'path';
+import { basename, dirname, join, relative } from 'path';
 import { cwd } from 'process';
 import sass from 'sass';
 import sorcery from 'sorcery';
@@ -71,9 +71,11 @@ export default function essbuildCssInJs(options) {
 						style: compressed ? 'compressed' : 'expanded',
 					});
 				} catch (ex) {
-					console.warn("[Error]: Failed to compile SCSS.")
+					console.warn("[Error]: Failed to compile SCSS.");
 					console.warn(ex.message);
-					return;
+					return {
+						errors: [{ text: `Failed to compile SCSS: ${ex.message}` }],
+					};
 				}
 
 				let compiledText = compiled.css;
@@ -131,7 +133,8 @@ export default function essbuildCssInJs(options) {
 						break;
 
 					case true:
-						await writeFile(outfilePath + '.map', compiledText, 'utf-8');
+						compiledText += `\n\n/*# sourceMappingURL=${basename(outfilePath)}.map */\n`;
+						await writeFile(outfilePath + '.map', sourcemapText, 'utf-8');
 						break;
 				}
 
@@ -153,10 +156,11 @@ function concatStyles(seenStyles) {
 	const stylesheetParts = [];
 	let currentLine = 1;
 
-	// Build the concatenated stylesheet.
-	for (const [file, stylesArray] of seenStyles.entries()) {
+	// Build the concatenated stylesheet in deterministic file order.
+	const sortedEntries = Array.from(seenStyles.entries()).sort(([a], [b]) => a.localeCompare(b));
+	for (const [file, stylesArray] of sortedEntries) {
 		for (let { styles, line: sourceLine, column } of stylesArray) {
-			let styleLines = styles.split('\n').length - 1;
+			let styleLines = styles.split('\n').length;
 
 			// Opening line.
 			mappings.push({
@@ -257,7 +261,7 @@ function findStyles(sourceFile, expectedVarIdentifierName) {
 		}
 
 		// If the identifier matches, add the styles.
-		if (varIdent !== expectedVarIdentifierName) return;
+		if (varIdent !== expectedVarIdentifierName || teTextRaw == null) return;
 
 		const teText = teTextRaw.substring(1, teTextRaw.length - 1);
 		const pos = sourceFile.getLineAndCharacterOfPosition(teTextNode.pos);

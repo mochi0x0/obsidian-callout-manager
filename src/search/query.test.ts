@@ -313,5 +313,27 @@ describe('QueryParser', () => {
 				effect: null,
 			},
 		] as QueryOp[]);
+
+		// Trailing / whitespace-only queries
+		expect(parseQuery('   ')).toStrictEqual([]);
+		expect(parseQuery('note   ')).toStrictEqual([
+			{ field: null, text: 'note', condition: null, effect: null },
+		] as QueryOp[]);
+
+		// Multiple unicode braces & supplementary codepoints
+		expect(parseQuery('"\\u{41}" "\\u{1F600}"')).toStrictEqual([
+			{ field: null, text: 'A', condition: null, effect: null },
+			{ field: null, text: '😀', condition: null, effect: null },
+		] as QueryOp[]);
+
+		// Quoted colon & unquoted dotted/CJK terms
+		expect(parseQuery('id:"foo:bar" abc.def note中文')).toStrictEqual([
+			{ field: 'id', text: 'foo:bar', condition: condMatches, effect: null },
+			{ field: null, text: 'abc.def', condition: null, effect: null },
+			{ field: null, text: 'note中文', condition: null, effect: null },
+		] as QueryOp[]);
+
+		// Repeated effect operator error reports actual symbol, not undefined
+		expect(() => parseQuery('--a')).toThrow('Unexpected symbol `--`');
 	});
 });
