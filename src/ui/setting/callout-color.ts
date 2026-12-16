@@ -154,8 +154,9 @@ declare const STYLES: `
 		padding-top: 2px;
 	}
 
-	.calloutmanager-color-swatch,
-	.calloutmanager-color-swatch:hover {
+	.calloutmanager-color-swatches button.calloutmanager-color-swatch,
+	.calloutmanager-color-swatches button.calloutmanager-color-swatch:hover,
+	.calloutmanager-color-swatches button.calloutmanager-color-swatch:active {
 		width: 22px;
 		height: 22px;
 		min-width: 0;
@@ -163,17 +164,17 @@ declare const STYLES: `
 		margin: 0;
 		border: none;
 		border-radius: 999px;
-		background-color: var(--swatch-color);
+		background-color: var(--swatch-color) !important;
 		box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.25);
 		cursor: pointer;
 		transition: transform 0.14s ease, box-shadow 0.14s ease;
 	}
 
-	.calloutmanager-color-swatch:hover {
+	.calloutmanager-color-swatches button.calloutmanager-color-swatch:hover {
 		transform: scale(1.12);
 	}
 
-	.calloutmanager-color-swatch.is-selected {
+	.calloutmanager-color-swatches button.calloutmanager-color-swatch.is-selected {
 		box-shadow:
 			inset 0 0 0 1px rgba(128, 128, 128, 0.2),
 			0 0 0 2px var(--background-primary),
