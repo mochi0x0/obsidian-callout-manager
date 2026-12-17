@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
-import { calloutSettingsToCSS } from './callout-settings';
+import { calloutSettingsToCSS, globalContentFontToCSS } from './callout-settings';
 
 const ENV_LIGHT = { theme: '<default>', colorScheme: 'light' as const };
 const ENV_DARK_MINIMAL = { theme: 'minimal', colorScheme: 'dark' as const };
@@ -85,5 +85,43 @@ describe('calloutSettingsToCSS', () => {
 		expect(css).toContain('--callout-color: red body  display: none');
 		expect(css).toContain('--callout-icon: lucide-star');
 		expect(css).not.toContain('} body');
+	});
+
+	test('生成全局内容字体 CSS 并仅作用于 .callout > .callout-content', () => {
+		expect(globalContentFontToCSS('')).toBe('');
+		expect(globalContentFontToCSS('   ')).toBe('');
+		expect(globalContentFontToCSS('LXGW WenKai')).toBe(
+			'.callout > .callout-content {\n\tfont-family: "LXGW WenKai", var(--font-text)\n}',
+		);
+	});
+
+	test('生成单类型 Callout 内容字体 CSS，并支持与颜色/图标组合及条件覆盖', () => {
+		expect(calloutSettingsToCSS('quote', [{ changes: { font: 'Kaiti SC' } }], ENV_LIGHT)).toBe(
+			'.callout[data-callout="quote"] > .callout-content {\n\tfont-family: "Kaiti SC", var(--font-text)\n}',
+		);
+
+		expect(
+			calloutSettingsToCSS(
+				'tip',
+				[{ changes: { color: '#56949f', icon: 'lucide-sparkles', font: 'Inter, sans-serif' } }],
+				ENV_LIGHT,
+			),
+		).toBe(
+			'.callout[data-callout="tip"] {\n\t--callout-color: #56949f;\n\t--callout-icon: lucide-sparkles\n}\n\n' +
+				'.callout[data-callout="tip"] > .callout-content {\n\tfont-family: "Inter", sans-serif\n}',
+		);
+
+		expect(
+			calloutSettingsToCSS(
+				'note',
+				[
+					{ changes: { font: 'Georgia' } },
+					{ condition: { colorScheme: 'dark' }, changes: { font: 'JetBrains Mono, monospace' } },
+				],
+				ENV_DARK_MINIMAL,
+			),
+		).toBe(
+			'.callout[data-callout="note"] > .callout-content {\n\tfont-family: "JetBrains Mono", monospace\n}',
+		);
 	});
 });

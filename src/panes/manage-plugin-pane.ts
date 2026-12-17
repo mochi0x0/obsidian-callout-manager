@@ -3,6 +3,7 @@ import { ButtonComponent, Component, Setting } from 'obsidian';
 import CalloutManagerPlugin from '&plugin';
 
 import { UIPane } from '&ui/pane';
+import { CalloutFontSetting } from '&ui/setting/callout-font';
 
 import { getSections } from '../changelog';
 
@@ -10,7 +11,7 @@ import { ChangelogPane } from './changelog-pane';
 import { ManageCalloutsPane } from './manage-callouts-pane';
 
 export class ManagePluginPane extends UIPane {
-	public readonly title = 'Callout Manager Local 设置';
+	public readonly title = 'Callout Studio 设置';
 	private plugin: CalloutManagerPlugin;
 	private renderComponent: Component | null = null;
 
@@ -41,6 +42,18 @@ export class ManagePluginPane extends UIPane {
 			.addButton((btn) => {
 				btn.setButtonText('管理 Callout');
 				btn.onClick(() => this.nav.open(new ManageCalloutsPane(plugin)));
+			});
+
+		new CalloutFontSetting(containerEl, () => this.nav, {
+			placeholder: '跟随主题默认',
+			resetTooltip: '重置默认字体',
+		})
+			.setName('默认内容字体')
+			.setFont(plugin.settings.contentFont || undefined)
+			.onChange((font) => {
+				plugin.settings.contentFont = font ?? '';
+				plugin.applyStyles();
+				void plugin.saveSettings();
 			});
 
 		new Setting(containerEl).setHeading().setName('插入模板');
@@ -182,7 +195,7 @@ export class ManagePluginPane extends UIPane {
 
 					try {
 						await navigator.clipboard.writeText(
-							'/* Exported Styles from Callout Manager Local */\n' + this.plugin.cssApplier.css,
+							'/* Exported Styles from Callout Studio */\n' + this.plugin.cssApplier.css,
 						);
 						btn.setButtonText('已复制');
 					} catch (ex) {

@@ -2,7 +2,12 @@ import { Component, MarkdownRenderer, TextAreaComponent, getIcon } from 'obsidia
 import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { Callout } from '&callout';
-import { CalloutSettings, calloutSettingsToCSS, currentCalloutEnvironment } from '&callout-settings';
+import {
+	CalloutSettings,
+	calloutSettingsToCSS,
+	currentCalloutEnvironment,
+	globalContentFontToCSS,
+} from '&callout-settings';
 import { getTitleFromCallout } from '&callout-util';
 import CalloutManagerPlugin from '&plugin';
 
@@ -20,7 +25,7 @@ export class EditCalloutPanePreview {
 	private readonly sectionEl: HTMLElement;
 	private readonly calloutId: string;
 
-	private previewMarkdown = 'Lorem ipsum dolor sit amet.';
+	private previewMarkdown = '这是一段 Callout 内容预览 — The quick brown fox.';
 	private previewEditorEl: HTMLTextAreaElement | null = null;
 	private readonly renderComponent: Component;
 
@@ -135,7 +140,9 @@ export class EditCalloutPanePreview {
 	 */
 	public async changeSettings(settings: CalloutSettings): Promise<void> {
 		const { preview } = this;
-		const styles = calloutSettingsToCSS(this.calloutId, settings, currentCalloutEnvironment(this.plugin.app));
+		const globalFontCss = globalContentFontToCSS(this.plugin.settings.contentFont);
+		const calloutCss = calloutSettingsToCSS(this.calloutId, settings, currentCalloutEnvironment(this.plugin.app));
+		const styles = [globalFontCss, calloutCss].filter((block) => block.length > 0).join('\n\n');
 
 		// Update the custom stylesheet of the callout preview.
 		preview.customStyleEl.textContent = styles;

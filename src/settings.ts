@@ -16,6 +16,7 @@ export default interface Settings {
 	};
 
 	defaultCallout: CalloutID;
+	contentFont: string;
 
 	insertTemplate: {
 		blankLinesBefore: number;
@@ -43,6 +44,7 @@ export default interface Settings {
 export function defaultSettings(): Settings {
 	return {
 		defaultCallout: 'danger',
+		contentFont: '',
 		hover: {
 			enabled: true,
 			reading: true,
@@ -98,6 +100,7 @@ export function migrateSettings(into: Settings, from: Settings | undefined) {
 			typeof from?.defaultCallout === 'string' && from.defaultCallout.trim() !== ''
 				? from.defaultCallout
 				: into.defaultCallout,
+		contentFont: typeof from?.contentFont === 'string' ? from.contentFont.trim() : into.contentFont,
 		insertTemplate: {
 			...into.insertTemplate,
 			...(from?.insertTemplate ?? {}),

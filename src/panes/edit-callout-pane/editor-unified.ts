@@ -5,6 +5,7 @@ import { CalloutSettings } from '&callout-settings';
 import { parseCalloutColor } from '&color';
 
 import { CalloutColorSetting } from '&ui/setting/callout-color';
+import { CalloutFontSetting } from '&ui/setting/callout-font';
 import { CalloutIconSetting } from '&ui/setting/callout-icon';
 
 import { AppearanceEditor } from './appearance-editor';
@@ -78,6 +79,22 @@ export default class UnifiedAppearanceEditor extends AppearanceEditor<UnifiedApp
 					delete nextOtherChanges.icon;
 				} else {
 					nextOtherChanges.icon = icon;
+				}
+				setAppearance({ type: 'unified', color: activeColor, otherChanges: nextOtherChanges });
+			});
+
+		new CalloutFontSetting(containerEl, () => this.nav, {
+			placeholder: plugin.settings.contentFont ? `跟随全局（${plugin.settings.contentFont}）` : '跟随默认',
+		})
+			.setName('内容字体')
+			.setFont(otherChanges.font)
+			.onChange((font) => {
+				const { color: activeColor, otherChanges: activeOtherChanges } = this.appearance;
+				const nextOtherChanges = { ...activeOtherChanges };
+				if (font === undefined) {
+					delete nextOtherChanges.font;
+				} else {
+					nextOtherChanges.font = font;
 				}
 				setAppearance({ type: 'unified', color: activeColor, otherChanges: nextOtherChanges });
 			});

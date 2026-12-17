@@ -1,5 +1,5 @@
-# Callout Manager Local
-本地修改版 Obsidian Callout 插件，使用独立插件 ID，避免被社区插件更新覆盖。
+# Callout Studio
+一站式创建、定制与快速插入 Obsidian Callout，支持默认折叠悬浮预览与自定义内容字体（保留独立本地插件 ID，避免被社区插件更新覆盖）。
 
 ![Screenshot](docs/images/screenshot_manage_pane_darklight.png)
 
@@ -16,6 +16,9 @@
 
 - **自动检测主题和 CSS 片段中的 Callout。**
   插件会维护可用 Callout 列表。
+
+- **自定义 Callout 内容字体。**
+  支持全局统一指定默认内容字体，也可针对单个 Callout 类型单独覆盖，内置本机字体浏览与即时预览。
 
 - **快速插入默认 Callout。**
   默认命令会插入本地设置里的 Callout 类型，也可以自定义插入时标题行上下的空行数量。

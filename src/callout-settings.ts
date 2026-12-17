@@ -4,6 +4,7 @@ import { ThemeID } from 'obsidian-undocumented';
 
 import { CalloutID } from '&callout';
 import { toCssColor } from '&color';
+import { formatFontFamily } from './util/fonts';
 
 /**
  * Gets the current environment that callouts are under.
@@ -21,6 +22,30 @@ export function currentCalloutEnvironment(app: App): Parameters<typeof checkCond
 }
 
 /**
+ * 生成作用于所有 Callout 内容区的全局字体 CSS。
+ */
+export function globalContentFontToCSS(font: string): string {
+	const formatted = formatFontFamily(font);
+	if (formatted.length === 0) return '';
+	return `.callout > .callout-content {\n\tfont-family: ${formatted}\n}`;
+}
+
+function resolveActiveCalloutFont(
+	settings: CalloutSettings,
+	environment: Parameters<typeof checkCondition>[1],
+): string {
+	let activeFont = '';
+	for (const setting of settings) {
+		if (!checkCondition(setting.condition, environment)) continue;
+		if (setting.changes.font != null) {
+			const formatted = formatFontFamily(setting.changes.font);
+			if (formatted.length > 0) activeFont = formatted;
+		}
+	}
+	return activeFont;
+}
+
+/**
  * Converts callout settings to CSS that applies the setting.
  *
  * @param id The callout ID.
@@ -32,13 +57,20 @@ export function calloutSettingsToCSS(
 	settings: CalloutSettings,
 	environment: Parameters<typeof checkCondition>[1],
 ): string {
+	const escapedId = escapeCssAttributeValue(id);
+	const blocks: string[] = [];
+
 	const styles = calloutSettingsToStyles(settings, environment).join(';\n\t');
-	if (styles.length === 0) {
-		return '';
+	if (styles.length > 0) {
+		blocks.push(`.callout[data-callout="${escapedId}"] {\n\t${styles}\n}`);
 	}
 
-	const escapedId = escapeCssAttributeValue(id);
-	return `.callout[data-callout="${escapedId}"] {\n\t` + styles + '\n}';
+	const font = resolveActiveCalloutFont(settings, environment);
+	if (font.length > 0) {
+		blocks.push(`.callout[data-callout="${escapedId}"] > .callout-content {\n\tfont-family: ${font}\n}`);
+	}
+
+	return blocks.join('\n\n');
 }
 
 function escapeCssAttributeValue(value: string): string {
@@ -206,6 +238,11 @@ export type CalloutSettingsChanges = {
 	 * Changes the callout icon.
 	 */
 	icon?: string;
+
+	/**
+	 * Changes the callout content font.
+	 */
+	font?: string;
 
 	/**
 	 * Applies custom styles to the callout.

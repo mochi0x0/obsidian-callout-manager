@@ -57,6 +57,15 @@ describe('migrateSettings', () => {
 		expect(boolMigrated.insertTemplate.blankLinesAfter).toBe(defaults.insertTemplate.blankLinesAfter);
 	});
 
+	test('默认与迁移保留 contentFont（并做 trim），非法值回退为空字符串', () => {
+		expect(defaultSettings().contentFont).toBe('');
+		expect(migrateSettings(defaultSettings(), undefined).contentFont).toBe('');
+		expect(
+			migrateSettings(defaultSettings(), { contentFont: '  LXGW WenKai  ' } as unknown as Settings).contentFont,
+		).toBe('LXGW WenKai');
+		expect(migrateSettings(defaultSettings(), { contentFont: 123 } as unknown as Settings).contentFont).toBe('');
+	});
+
 	test('falls back when defaultCallout is empty or non-string', () => {
 		const defaults = defaultSettings();
 		const migrated = migrateSettings(defaultSettings(), {

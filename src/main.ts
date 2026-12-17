@@ -8,7 +8,12 @@ import type { CalloutID, CalloutManager } from '../api';
 import { CalloutManagerAPIs } from './apis';
 import { CalloutCollection } from './callout-collection';
 import { CalloutResolver } from './callout-resolver';
-import { CalloutSettings, calloutSettingsToCSS, currentCalloutEnvironment } from './callout-settings';
+import {
+	CalloutSettings,
+	calloutSettingsToCSS,
+	currentCalloutEnvironment,
+	globalContentFontToCSS,
+} from './callout-settings';
 import { getCalloutsFromCSS } from './css-parser';
 import StylesheetWatcher, { ObsidianStylesheet, SnippetStylesheet, ThemeStylesheet } from './css-watcher';
 import { CustomStyleSheet, createCustomStyleSheet, getAllDocuments } from './custom-stylesheet';
@@ -480,11 +485,17 @@ export default class CalloutManagerPlugin extends Plugin {
 		const env = currentCalloutEnvironment(this.app);
 
 		// Generate the CSS.
-		const css = [];
+		const css: string[] = [];
+		const globalFontCss = globalContentFontToCSS(this.settings.contentFont);
+		if (globalFontCss.length > 0) {
+			css.push(globalFontCss);
+		}
 		const iconDeclarations: string[] = [];
 		for (const [id, settings] of Object.entries(this.settings.callouts.settings)) {
 			const block = calloutSettingsToCSS(id, settings, env);
-			css.push(block);
+			if (block.length > 0) {
+				css.push(block);
+			}
 			const iconMatch = /--callout-icon:\s*([^;\n]+)/g;
 			let match: RegExpExecArray | null;
 			while ((match = iconMatch.exec(block)) !== null) {

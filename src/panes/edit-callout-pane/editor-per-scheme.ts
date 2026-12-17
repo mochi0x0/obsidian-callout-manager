@@ -3,6 +3,7 @@ import { CalloutSetting, CalloutSettings } from '&callout-settings';
 import { parseCalloutColor } from '&color';
 
 import { CalloutColorSetting } from '&ui/setting/callout-color';
+import { CalloutFontSetting } from '&ui/setting/callout-font';
 import { CalloutIconSetting } from '&ui/setting/callout-icon';
 
 import { AppearanceEditor } from './appearance-editor';
@@ -85,6 +86,21 @@ export default class PerSchemeAppearanceEditor extends AppearanceEditor<PerSchem
 					delete nextOtherChanges.icon;
 				} else {
 					nextOtherChanges.icon = icon;
+				}
+				this.setAppearanceOrChangeToUnified({ ...this.appearance, otherChanges: nextOtherChanges });
+			});
+
+		new CalloutFontSetting(containerEl, () => this.nav, {
+			placeholder: plugin.settings.contentFont ? `跟随全局（${plugin.settings.contentFont}）` : '跟随默认',
+		})
+			.setName('内容字体')
+			.setFont(otherChanges.font)
+			.onChange((font) => {
+				const nextOtherChanges = { ...this.appearance.otherChanges };
+				if (font === undefined) {
+					delete nextOtherChanges.font;
+				} else {
+					nextOtherChanges.font = font;
 				}
 				this.setAppearanceOrChangeToUnified({ ...this.appearance, otherChanges: nextOtherChanges });
 			});
