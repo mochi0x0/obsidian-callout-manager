@@ -28,7 +28,7 @@ export async function check(host: HTMLElement) {
 		await wait(410);
 		visible(parent, true, '悬浮未展开');
 		leave(parent);
-		await wait(420);
+		await wait(560);
 		visible(parent, false, '移出未折叠');
 		settings.openDelay = 30;
 		settings.closeDelay = 50;

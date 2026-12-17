@@ -50,7 +50,7 @@ export function defaultSettings(): Settings {
 			openDelay: 300,
 			closeDelay: 200,
 			animate: true,
-			duration: 150,
+			duration: 200,
 		},
 		insertTemplate: {
 			blankLinesBefore: 1,

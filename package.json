@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-callout-manager-local",
-	"version": "1.1.7",
+	"version": "1.1.8",
 	"description": "Local Obsidian callout manager build.",
 	"type": "module",
 	"exports": {
