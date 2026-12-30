@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-callout-manager-local",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"description": "Local Obsidian callout manager build.",
 	"type": "module",
 	"exports": {
@@ -23,7 +23,7 @@
 		"id": "callout-manager-local",
 		"name": "Callout Studio",
 		"minAppVersion": "1.0.0",
-		"description": "创建、定制并快速插入 Callout，支持悬浮预览与自定义内容字体。",
+		"description": "创建、定制并快速插入 Callout，支持悬浮展开、图片缩放与旋转、自定义内容字体。",
 		"isDesktopOnly": false
 	},
 	"dependencies": {

@@ -1,4 +1,4 @@
-import { ButtonComponent, Component, Setting } from 'obsidian';
+import { ButtonComponent, Component, Platform, Setting } from 'obsidian';
 
 import CalloutManagerPlugin from '&plugin';
 
@@ -97,6 +97,7 @@ export class ManagePluginPane extends UIPane {
 		);
 
 		addHoverSettings(containerEl, plugin);
+		if (!Platform.isMobile) addImageSettings(containerEl, plugin);
 
 		// -----------------------------------------------------------------------------------------------------
 		// Section: Callout Detection
@@ -330,6 +331,21 @@ function parseBlankLineCount(value: string): number | null {
 	}
 
 	return count;
+}
+
+function addImageSettings(container: HTMLElement, plugin: CalloutManagerPlugin) {
+	const options = plugin.settings.images;
+	new Setting(container).setHeading().setName('图片预览')
+		.setDesc('悬停在 Callout 正文图片上，点击放大镜即可全屏查看、缩放、拖动和旋转。');
+	for (const [key, label] of [['enabled', '启用图片增强预览'], ['reading', '阅读模式'], ['live', '实时预览模式']] as const) {
+		new Setting(container).setName(label).addToggle(toggle => {
+			toggle.setValue(options[key]).onChange(value => {
+				options[key] = value;
+				plugin.refreshImages();
+				void plugin.saveSettings();
+			});
+		});
+	}
 }
 
 function addHoverSettings(container: HTMLElement, plugin: CalloutManagerPlugin) {

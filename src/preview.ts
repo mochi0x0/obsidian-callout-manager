@@ -104,6 +104,7 @@ export class Preview {
 	private savedLock?: Record<(typeof COLLAPSED_LOCK_PROPS)[number], string>;
 	private savedTemp?: SavedTempStyles;
 	private outside = false;
+	private held = false;
 	private closing = false;
 
 	constructor(
@@ -130,8 +131,18 @@ export class Preview {
 		this.animation?.reverse();
 	}
 
+	hold() {
+		this.enter();
+		this.held = true;
+	}
+
+	release(inside: boolean) {
+		this.held = false;
+		if (!inside) this.leave();
+	}
+
 	leave() {
-		if (this.outside) return;
+		if (this.held || this.outside) return;
 		this.outside = true;
 		this.selectionChanged();
 	}

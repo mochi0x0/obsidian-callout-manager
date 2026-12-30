@@ -207,6 +207,25 @@ function makeOptions(overrides: Partial<HoverOptions> = {}): HoverOptions {
 }
 
 describe('Preview 动画与生命周期', () => {
+	test('看图期间暂停收起，返回后根据指针位置恢复延迟', () => {
+		const h = createHarness();
+		const preview = new Preview(h.block, h.content, makeOptions({ animate: false, closeDelay: 50 }), h.remove);
+		preview.leave();
+		preview.hold();
+		preview.leave();
+		preview.selectionChanged();
+		jest.advanceTimersByTime(100);
+		expect(h.remove).not.toHaveBeenCalled();
+		preview.release(true);
+		jest.advanceTimersByTime(100);
+		expect(h.remove).not.toHaveBeenCalled();
+		preview.hold();
+		preview.release(false);
+		jest.advanceTimersByTime(49);
+		expect(h.remove).not.toHaveBeenCalled();
+		jest.advanceTimersByTime(1);
+		expect(h.remove).toHaveBeenCalledTimes(1);
+	});
 	beforeEach(() => {
 		jest.useFakeTimers();
 	});

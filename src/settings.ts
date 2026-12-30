@@ -5,6 +5,7 @@ import { CalloutSettings } from './callout-settings';
  * The Callout Manager plugin settings.
  */
 export default interface Settings {
+	images: { enabled: boolean; reading: boolean; live: boolean };
 	hover: {
 		enabled: boolean;
 		reading: boolean;
@@ -45,6 +46,7 @@ export function defaultSettings(): Settings {
 	return {
 		defaultCallout: 'danger',
 		contentFont: '',
+		images: { enabled: true, reading: true, live: true },
 		hover: {
 			enabled: true,
 			reading: true,
@@ -93,8 +95,13 @@ export function migrateSettings(into: Settings, from: Settings | undefined) {
 		}
 	}
 
+	const images = { ...into.images };
+	for (const key of ['enabled', 'reading', 'live'] as const) {
+		if (typeof from?.images?.[key] === 'boolean') images[key] = from.images[key];
+	}
 	const merged = Object.assign(into, {
 		...from,
+		images,
 		hover: mergeHover(into.hover, from?.hover),
 		defaultCallout:
 			typeof from?.defaultCallout === 'string' && from.defaultCallout.trim() !== ''

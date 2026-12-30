@@ -3,6 +3,12 @@ import { describe, expect, test } from '@jest/globals';
 import Settings, { defaultSettings, migrateSettings } from './settings';
 
 describe('migrateSettings', () => {
+	test('图片预览独立启用，兼容旧配置并仅接收布尔值', () => {
+		const old = { hover: { enabled: false } } as Settings;
+		expect(migrateSettings(defaultSettings(), old).images).toEqual({ enabled: true, reading: true, live: true });
+		const saved = { images: { enabled: false, live: false, reading: 'false' } } as unknown as Settings;
+		expect(migrateSettings(defaultSettings(), saved).images).toEqual({ enabled: false, reading: true, live: false });
+	});
 	test('悬浮展开兼容旧配置，保留关闭与零延迟，忽略非法配置', () => {
 		expect(migrateSettings(defaultSettings(), undefined).hover).toEqual({
 			enabled: true, reading: true, live: true, openDelay: 300, closeDelay: 200, animate: true, duration: 200,

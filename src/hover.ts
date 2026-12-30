@@ -28,10 +28,11 @@ export function bindHover(root: Document | HTMLElement, options: Options) {
 	root.addEventListener('keydown', hover.escape as EventListener, capture);
 	root.addEventListener('scroll', hover.cancel, capture);
 	root.addEventListener('selectionchange', hover.selection, capture);
-	return () => {
+	const dispose = () => {
 		events.abort();
 		hover.clear();
 	};
+	return Object.assign(dispose, { hold: hover.hold });
 }
 
 class Hover {
@@ -41,6 +42,16 @@ class Hover {
 	private timer?: ReturnType<typeof setTimeout>;
 
 	constructor(private options: Options) {}
+
+	hold = (image: HTMLImageElement) => {
+		const parents = Array.from(this.previews).filter(([block]) => block.contains(image));
+		for (const [, preview] of parents) preview.hold();
+		return (target: Node | null) => {
+			for (const [block, preview] of parents) {
+				if (this.previews.get(block) === preview) preview.release(block.contains(target));
+			}
+		};
+	};
 
 	cancel = () => {
 		clearTimeout(this.timer);

@@ -1,4 +1,4 @@
-import { Editor, EditorPosition, MarkdownView, Notice, Plugin, getIcon, setIcon } from 'obsidian';
+import { Editor, EditorPosition, MarkdownView, Notice, Platform, Plugin, getIcon, setIcon } from 'obsidian';
 import { getCurrentColorScheme } from 'obsidian-extra';
 
 import { UISettingTab } from '&ui/paned-setting-tab';
@@ -18,6 +18,7 @@ import { getCalloutsFromCSS } from './css-parser';
 import StylesheetWatcher, { ObsidianStylesheet, SnippetStylesheet, ThemeStylesheet } from './css-watcher';
 import { CustomStyleSheet, createCustomStyleSheet, getAllDocuments } from './custom-stylesheet';
 import { bindHover } from './hover';
+import { bindImages } from './image-trigger';
 import { ManageCalloutsPane } from './panes/manage-callouts-pane';
 import { ManagePluginPane } from './panes/manage-plugin-pane';
 import Settings, { defaultSettings, migrateSettings } from './settings';
@@ -37,7 +38,8 @@ export default class CalloutManagerPlugin extends Plugin {
 	private lastColorScheme!: 'dark' | 'light';
 	private lastIconSignature = '';
 
-	private hoverBindings = new Map<Document, () => void>();
+	private hoverBindings = new Map<Document, ReturnType<typeof bindHover>>();
+	private imageBindings = new Map<Document, () => void>();
 
 	public settingTab!: UISettingTab;
 
@@ -123,9 +125,12 @@ export default class CalloutManagerPlugin extends Plugin {
 
 			this.app.workspace.onLayoutReady(() => {
 				this.register(this.cssWatcher.watch());
-				this.refreshHover();
-				this.registerEvent(this.app.workspace.on('layout-change', () => this.syncHover()));
-				this.register(() => this.clearHover());
+				this.syncWindows();
+				this.registerEvent(this.app.workspace.on('layout-change', () => this.syncWindows()));
+				this.register(() => {
+					this.clearBindings(this.imageBindings);
+					this.clearBindings(this.hoverBindings);
+				});
 			});
 
 			// Register setting tab.
@@ -163,26 +168,36 @@ export default class CalloutManagerPlugin extends Plugin {
 		}
 	}
 
-	private clearHover() {
-		for (const dispose of this.hoverBindings.values()) dispose();
-		this.hoverBindings.clear();
+	private clearBindings(bindings: Map<Document, () => void>, keep?: Set<Document>) {
+		for (const [doc, dispose] of bindings) {
+			if (keep?.has(doc)) continue;
+			dispose();
+			bindings.delete(doc);
+		}
 	}
 
 	public refreshHover() {
-		this.clearHover();
-		this.syncHover();
+		this.clearBindings(this.hoverBindings);
+		this.syncWindows();
 	}
 
-	private syncHover() {
-		if (!this.settings.hover.enabled) return;
+	public refreshImages() {
+		this.clearBindings(this.imageBindings);
+		this.syncWindows();
+	}
+
+	private syncWindows() {
 		const docs = getAllDocuments(this.app);
-		for (const [doc, dispose] of this.hoverBindings) {
-			if (docs.has(doc)) continue;
-			dispose();
-			this.hoverBindings.delete(doc);
-		}
+		this.clearBindings(this.imageBindings, docs);
+		this.clearBindings(this.hoverBindings, docs);
 		for (const doc of docs) {
-			if (!this.hoverBindings.has(doc)) this.hoverBindings.set(doc, bindHover(doc, this.settings.hover));
+			if (this.settings.hover.enabled && !this.hoverBindings.has(doc)) {
+				this.hoverBindings.set(doc, bindHover(doc, this.settings.hover));
+			}
+			if (!Platform.isMobile && this.settings.images.enabled && !this.imageBindings.has(doc)) {
+				const hold = (img: HTMLImageElement) => this.hoverBindings.get(doc)?.hold(img);
+				this.imageBindings.set(doc, bindImages(doc, this.settings.images, hold));
+			}
 		}
 	}
 
