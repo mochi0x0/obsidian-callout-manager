@@ -28,6 +28,9 @@ export async function checkImage(host: HTMLElement) {
 		(el) => el.offsetWidth && el.naturalWidth,
 	);
 	check(images.length, '缺少已加载的 Callout 图片');
+	const plain = images.find((img) => !img.closest('a'));
+	check(plain, '缺少不带链接的图片');
+	await checkDirectClick(plain);
 	for (const img of images) {
 		img.scrollIntoView({ block: 'center' });
 		await new Promise((resolve) => setTimeout(resolve, 80));
@@ -46,6 +49,23 @@ export async function checkImage(host: HTMLElement) {
 		check(!dialog.isConnected, 'Esc 未关闭');
 	}
 	return images.length;
+}
+
+async function checkDirectClick(source: HTMLImageElement) {
+	const doc = source.ownerDocument;
+	source.click();
+	const dialog = doc.querySelector<HTMLDialogElement>('dialog.calloutmanager-image-viewer[open]');
+	check(dialog && !doc.querySelector('.lightbox'), '单击图片没有单独打开增强查看器');
+	try {
+		await new Promise((resolve) => setTimeout(resolve, 2400));
+		const tools = dialog.querySelector<HTMLElement>('.cmiv-tools')!;
+		const style = doc.defaultView!.getComputedStyle(tools);
+		check(style.opacity === '1' && style.pointerEvents !== 'none' && tools.offsetWidth, '静置后工具栏不可用');
+		await checkControls(dialog, source);
+	} finally {
+		dialog.querySelector<HTMLButtonElement>('.cmiv-close')!.click();
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
 }
 
 async function checkControls(dialog: HTMLDialogElement, source: HTMLImageElement) {

@@ -74,19 +74,14 @@ class ImageTrigger {
 		setIcon(button, 'zoom-in');
 		doc.body.append(button);
 		button.onpointerdown = (e) => e.preventDefault();
-		button.onclick = (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			if (!this.current || !eligible(this.current, this.options)) return this.hide(null);
-			button.hidden = true;
-			this.close = openViewer(this.current, this.hide);
-		};
+		button.onclick = (e) => this.open(e, this.current);
 		this.listen();
 	}
 
 	private listen() {
 		const capture = { capture: true, signal: this.events.signal };
 		this.doc.addEventListener('pointerover', this.show, capture);
+		this.doc.addEventListener('click', this.clickImage, capture);
 		this.doc.addEventListener(
 			'load',
 			(e) => {
@@ -114,16 +109,38 @@ class ImageTrigger {
 		);
 	}
 
+	private clickImage = (e: MouseEvent) => {
+		const img = e.target as HTMLImageElement;
+		if (img?.tagName !== 'IMG' || e.defaultPrevented || e.button !== 0) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+		if (img.closest('a, button, [role="link"], [role="button"], [usemap]')) return;
+		this.open(e, img);
+	};
+
+	private open(e: MouseEvent, img?: HTMLImageElement) {
+		if (this.close || !img || !eligible(img, this.options)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		this.track(img);
+		this.button.hidden = true;
+		this.close = openViewer(img, this.hide);
+	}
+
 	private show = (e: Event) => {
 		const img = e.target as HTMLImageElement;
 		if (this.close || img?.tagName !== 'IMG' || this.current === img || !eligible(img, this.options)) return;
 		if (!position(this.button, img)) return;
+		this.track(img);
+		this.button.hidden = false;
+	};
+
+	private track(img: HTMLImageElement) {
+		if (this.current === img) return;
 		this.hide(img);
 		this.current = img;
 		this.release = this.hold(img);
-		this.button.hidden = false;
 		this.observer.observe(img);
-	};
+	}
 
 	private update = () => {
 		const img = this.current;

@@ -105,8 +105,7 @@ function setupViewer(
 	};
 	const actions = controls(state, close);
 	const ratio = toolbar(dialog, actions, render);
-	const wake = autoHide(dialog, signal);
-	bindKeys(dialog, actions, render, signal, wake);
+	bindKeys(dialog, actions, render, signal);
 	bindPointer(dialog, img, state, render);
 	win.addEventListener(
 		'resize',
@@ -172,7 +171,6 @@ function bindKeys(
 	actions: Record<string, Action>,
 	render: Action,
 	signal: AbortSignal,
-	wake: Action,
 ) {
 	const win = dialog.ownerDocument.defaultView!;
 	win.addEventListener(
@@ -184,7 +182,6 @@ function bindKeys(
 			if (!Object.prototype.hasOwnProperty.call(actions, key)) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
-			wake();
 			actions[key]();
 			render();
 		},
@@ -229,20 +226,6 @@ function bindPointer(dialog: HTMLDialogElement, img: HTMLImageElement, state: Im
 		drag = undefined;
 		dialog.classList.remove('cmiv-dragging');
 	};
-}
-
-function autoHide(dialog: HTMLDialogElement, signal: AbortSignal) {
-	const win = dialog.ownerDocument.defaultView!;
-	let timer: number;
-	const wake = () => {
-		dialog.classList.remove('cmiv-idle');
-		win.clearTimeout(timer);
-		timer = win.setTimeout(() => dialog.classList.add('cmiv-idle'), 2000);
-	};
-	for (const event of ['pointermove', 'wheel', 'pointerdown']) dialog.addEventListener(event, wake);
-	signal.addEventListener('abort', () => win.clearTimeout(timer));
-	wake();
-	return wake;
 }
 
 declare const STYLES: `
@@ -318,13 +301,8 @@ declare const STYLES: `
 		}
 		button.cmiv-close { top: 4px; right: 6px; }
 		button.cmiv-ratio { width: 64px; font-variant-numeric: tabular-nums; }
-		&.cmiv-idle:not(.cmiv-dragging) .cmiv-tools:not(:hover):not(:has(:focus-visible)) {
-			opacity: 0;
-			pointer-events: none;
-		}
 		@media (prefers-reduced-motion: no-preference) {
 			animation: cmiv-show 140ms ease-out;
-			.cmiv-tools { transition: opacity 140ms ease; }
 		}
 	}
 `;
