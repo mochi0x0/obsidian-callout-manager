@@ -1,6 +1,6 @@
 {
 	"id": "callout-manager-local",
-	"version": "1.2.5",
+	"version": "1.2.6",
 	"description": "创建、定制并快速插入 Callout，支持悬浮展开、图片缩放与旋转、自定义内容字体。",
 	"author": "coolmochi",
 	"name": "Callout Studio",

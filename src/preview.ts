@@ -269,15 +269,18 @@ export class Preview {
 		this.closing = false;
 	}
 
-	// 整块已在视口上方时跳过动画，仅补偿浏览器尚未修正的位置差。
-	private closeAboveViewport() {
+	// 标题已滚出时直接收起。仍在读正文就回到标题，已读过整块则保持后文位置。
+	private closeWithScrollAnchor() {
 		const scroller = this.block.closest<HTMLElement>('.cm-scroller, .markdown-preview-view');
 		if (!scroller) return false;
-		const bottom = this.block.getBoundingClientRect().bottom;
-		if (bottom > scroller.getBoundingClientRect().top) return false;
+		const viewportTop = scroller.getBoundingClientRect().top;
+		const { top, bottom } = this.block.getBoundingClientRect();
+		const passed = bottom <= viewportTop;
+		if (!passed && top >= viewportTop) return false;
 		this.restore(false);
-		const shift = this.block.getBoundingClientRect().bottom - bottom;
-		scroller.scrollTop += shift;
+		// 折叠后重新测量，避免重复补偿浏览器已调整的滚动距离。
+		const after = this.block.getBoundingClientRect();
+		scroller.scrollTop += passed ? after.bottom - bottom : after.top - viewportTop;
 		this.onLayoutChange?.(this.block);
 		return true;
 	}
@@ -296,7 +299,7 @@ export class Preview {
 	}
 
 	private animate(closing: boolean) {
-		if (closing && this.closeAboveViewport()) return;
+		if (closing && this.closeWithScrollAnchor()) return;
 		if (closing && this.frame != null) {
 			this.restore();
 			return;

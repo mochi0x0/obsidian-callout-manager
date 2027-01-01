@@ -82,6 +82,8 @@ interface SetupConfig {
 	scrollerTop?: number;
 	scrollerBottom?: number;
 	contentTop?: number;
+	blockTop?: number;
+	blockTopAfterRestore?: number;
 	blockBottom?: number;
 	blockBottomAfterRestore?: number;
 	scrollerScrollTop?: number;
@@ -152,6 +154,7 @@ function createHarness(config: SetupConfig = {}) {
 		querySelector: jest.fn((sel: string) => (sel.includes('callout-fold') ? arrow : null)),
 		closest: jest.fn((sel: string) => (sel.includes('.cm-scroller') ? scroller : null)),
 		getBoundingClientRect: () => ({
+			top: (contentStyle.display === 'none' ? config.blockTopAfterRestore : undefined) ?? config.blockTop ?? 0,
 			bottom:
 				contentStyle.display === 'none' && config.blockBottomAfterRestore != null
 					? config.blockBottomAfterRestore
@@ -484,6 +487,30 @@ describe('Preview 动画与生命周期', () => {
 		new Preview(hTall.block, hTall.content, makeOptions({ duration: 200 }), hTall.remove);
 		hTall.flushRaf();
 		expect(hTall.animations[0].options.duration).toBe(290); // 200 * 1.45
+	});
+
+	test.each([true, false])('标题已滚出但正文仍可见时收起后对齐顶部，动画 %s', (animate) => {
+		const h = createHarness({ scrollerTop: 100, blockTop: -200, blockBottom: 900, scrollerScrollTop: 1300 });
+		const sync = jest.fn(() => h.scroller.scrollTop);
+		const preview = new Preview(h.block, h.content, makeOptions({ animate }), h.remove, sync);
+		h.flushRaf();
+		h.animations[0]?.anim.finish();
+		preview.leave();
+		jest.advanceTimersByTime(200);
+		expect(h.scroller.scrollTop).toBe(1000);
+		expect(h.contentStyle.display).toBe('none');
+		expect(sync.mock.results.map((result) => result.value)).toEqual([1000]);
+	});
+
+	test.each([
+		[150, 150, 1300],
+		[-200, 50, 1250],
+	])('标题从 %i 到 %i 时只补偿尚未恢复的偏移', (blockTop, blockTopAfterRestore, expected) => {
+		const h = createHarness({ scrollerTop: 100, blockTop, blockTopAfterRestore, blockBottom: 900, scrollerScrollTop: 1300 });
+		const preview = new Preview(h.block, h.content, makeOptions({ animate: false }), h.remove);
+		preview.leave();
+		jest.advanceTimersByTime(200);
+		expect(h.scroller.scrollTop).toBe(expected);
 	});
 
 	test('整块位于视口上方时跳过收起动画并补偿 scrollTop', () => {
