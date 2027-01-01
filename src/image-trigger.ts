@@ -93,7 +93,6 @@ class ImageTrigger {
 		const button = this.doc.createElement('button');
 		button.type = 'button';
 		button.className = `${cls} clickable-icon`;
-		button.title = label;
 		button.setAttribute('aria-label', label);
 		setIcon(button, icon);
 		return button;
