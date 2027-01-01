@@ -17,7 +17,8 @@ function point(el: Element, type: string) {
 
 export async function checkImage(host: HTMLElement) {
 	const doc = host.ownerDocument;
-	const button = () => doc.querySelector<HTMLButtonElement>('button.calloutmanager-image-trigger:not([hidden])');
+	const button = () =>
+		doc.querySelector<HTMLButtonElement>('.calloutmanager-image-trigger:not([hidden]) button.cmiv-trigger-zoom');
 	const normal = Array.from(host.querySelectorAll('img')).find(
 		(el) => el.naturalWidth && !el.closest('.callout') && el.getClientRects().length,
 	);
@@ -72,7 +73,8 @@ async function checkControls(dialog: HTMLDialogElement, source: HTMLImageElement
 	const img = dialog.querySelector('img')!;
 	await img.decode();
 	check(img.src === source.currentSrc, '图片来源不符');
-	check(dialog.querySelectorAll('.cmiv-tools svg').length === 6, '工具栏图标缺失');
+	const expectedIcons = /^https?:\/\//i.test(source.currentSrc || source.src) ? 7 : 6;
+	check(dialog.querySelectorAll('.cmiv-tools svg').length === expectedIcons, '工具栏图标缺失');
 	check(img.getBoundingClientRect().width <= dialog.clientWidth, '初始图片超出窗口');
 	const initial = img.style.transform;
 	const wheel = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });

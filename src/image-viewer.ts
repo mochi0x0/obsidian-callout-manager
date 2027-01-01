@@ -1,5 +1,6 @@
 import { setIcon } from 'obsidian';
 
+import { copyImageMarkdown, externalImageUrl, resetCopyButton } from './image-link';
 import { ImageTransform } from './image-transform';
 
 export function imageTitle(alt: string, title: string, src: string) {
@@ -103,8 +104,19 @@ function setupViewer(
 		img.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale})`;
 		ratio.textContent = Math.round(state.scale * 1000) / 10 + '%';
 	};
-	const actions = controls(state, close);
-	const ratio = toolbar(dialog, actions, render);
+	const hasExternalUrl = Boolean(externalImageUrl(source));
+	const showToast = createViewerToast(dialog, signal);
+	let copyButton: HTMLButtonElement | undefined;
+	const copyAction = () => {
+		if (!copyButton) return;
+		void copyImageMarkdown(source, copyButton, showToast);
+	};
+	const actions = controls(state, close, hasExternalUrl ? copyAction : undefined);
+	const { ratio, copy } = toolbar(dialog, actions, render, hasExternalUrl);
+	copyButton = copy;
+	if (copyButton) {
+		signal.addEventListener('abort', () => resetCopyButton(copyButton!), { once: true });
+	}
 	bindKeys(dialog, actions, render, signal);
 	bindPointer(dialog, img, state, render);
 	win.addEventListener(
@@ -118,7 +130,21 @@ function setupViewer(
 	render();
 }
 
-function controls(state: ImageTransform, close: Action): Record<string, Action> {
+function createViewerToast(dialog: HTMLDialogElement, signal: AbortSignal): Action {
+	const toast = dialog.ownerDocument.createElement('div');
+	toast.className = 'cmiv-toast';
+	toast.textContent = '已复制图片链接';
+	dialog.append(toast);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+	return () => {
+		clearTimeout(timer);
+		toast.classList.add('is-visible');
+		timer = setTimeout(() => toast.classList.remove('is-visible'), 1200);
+	};
+}
+
+function controls(state: ImageTransform, close: Action, copy?: Action): Record<string, Action> {
 	return {
 		'-': () => state.zoom(0.8),
 		'1': () => state.original(),
@@ -131,11 +157,17 @@ function controls(state: ImageTransform, close: Action): Record<string, Action> 
 		ArrowDown: () => state.pan(0, 40),
 		ArrowLeft: () => state.pan(-40, 0),
 		ArrowRight: () => state.pan(40, 0),
+		...(copy ? { c: copy, C: copy } : {}),
 		Escape: close,
 	};
 }
 
-function toolbar(dialog: HTMLDialogElement, actions: Record<string, Action>, render: Action) {
+function toolbar(
+	dialog: HTMLDialogElement,
+	actions: Record<string, Action>,
+	render: Action,
+	hasCopy: boolean,
+) {
 	const bar = dialog.ownerDocument.createElement('div');
 	bar.className = 'cmiv-tools';
 	dialog.append(bar);
@@ -160,10 +192,19 @@ function toolbar(dialog: HTMLDialogElement, actions: Record<string, Action>, ren
 	button('r', 'rotate-cw', '顺时针旋转（R）');
 	button('f', 'maximize', '适应窗口（F）');
 	button('0', 'refresh-ccw', '重置（0）');
+	let copy: HTMLButtonElement | undefined;
+	if (hasCopy) {
+		const sep = dialog.ownerDocument.createElement('span');
+		sep.className = 'cmiv-sep';
+		sep.setAttribute('aria-hidden', 'true');
+		bar.append(sep);
+		copy = button('c', 'copy', '复制图片链接（C）');
+		copy.className = 'cmiv-copy';
+	}
 	const exit = button('Escape', 'x', '关闭（Esc）');
 	exit.className = 'cmiv-close';
 	dialog.append(exit);
-	return ratio;
+	return { ratio, copy };
 }
 
 function bindKeys(
@@ -258,9 +299,24 @@ declare const STYLES: `
 			touch-action: none;
 		}
 		&.cmiv-dragging > img { cursor: grabbing; }
-		.cmiv-caption, .cmiv-tools, .cmiv-close {
+		.cmiv-caption, .cmiv-tools, .cmiv-close, .cmiv-toast {
 			position: absolute;
 			z-index: 1;
+		}
+		.cmiv-toast {
+			bottom: 72px;
+			padding: 6px 12px;
+			border-radius: 999px;
+			background: rgba(34, 34, 36, .92);
+			border: 1px solid #ffffff24;
+			box-shadow: 0 4px 16px #0005;
+			font-size: 13px;
+			line-height: 1.2;
+			color: #fff;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 150ms ease;
+			&.is-visible { opacity: 1; }
 		}
 		.cmiv-caption {
 			top: 10px;
@@ -276,6 +332,7 @@ declare const STYLES: `
 			bottom: 18px;
 			display: flex;
 			flex-wrap: wrap;
+			align-items: center;
 			justify-content: center;
 			gap: 2px;
 			padding: 5px;
@@ -283,6 +340,12 @@ declare const STYLES: `
 			background: rgba(34,34,36,.94);
 			border: 1px solid #ffffff24;
 			box-shadow: 0 4px 16px #0005;
+		}
+		.cmiv-sep {
+			width: 1px;
+			height: 18px;
+			margin: 0 3px;
+			background: #ffffff24;
 		}
 		button {
 			display: flex;
@@ -298,6 +361,7 @@ declare const STYLES: `
 			--icon-size: 18px;
 			&:hover { background: #ffffff24; }
 			&:focus-visible { outline: 2px solid white; }
+			&.cmiv-copy.is-copied { color: #4ade80; }
 		}
 		button.cmiv-close { top: 4px; right: 6px; }
 		button.cmiv-ratio { width: 64px; font-variant-numeric: tabular-nums; }

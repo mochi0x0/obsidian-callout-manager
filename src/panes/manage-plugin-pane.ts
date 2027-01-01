@@ -336,7 +336,7 @@ function parseBlankLineCount(value: string): number | null {
 function addImageSettings(container: HTMLElement, plugin: CalloutManagerPlugin) {
 	const options = plugin.settings.images;
 	new Setting(container).setHeading().setName('图片预览')
-		.setDesc('点击 Callout 正文图片或放大镜即可缩放、拖动和旋转。带链接的图片仍可点击跳转，请用放大镜看图。');
+		.setDesc('点击 Callout 正文图片或放大镜即可缩放、拖动和旋转；图床外链支持一键复制为 Markdown 图片语法（查看器中可按 C）。');
 	for (const [key, label] of [['enabled', '启用图片增强预览'], ['reading', '阅读模式'], ['live', '实时预览模式']] as const) {
 		new Setting(container).setName(label).addToggle(toggle => {
 			toggle.setValue(options[key]).onChange(value => {

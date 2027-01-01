@@ -1,6 +1,7 @@
-import { setIcon } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 
 import type { bindHover } from './hover';
+import { copyImageMarkdown, externalImageUrl, resetCopyButton } from './image-link';
 import { openViewer } from './image-viewer';
 import type Settings from './settings';
 
@@ -20,7 +21,7 @@ function eligible(img: HTMLImageElement, options: Options) {
 	return view.matches('.is-live-preview') && imageModeEnabled(options, 'live');
 }
 
-function position(button: HTMLButtonElement, img: HTMLImageElement) {
+function position(bar: HTMLElement, img: HTMLImageElement, hasCopy: boolean) {
 	const rect = img.getBoundingClientRect();
 	const win = img.ownerDocument.defaultView!;
 	const pane = img.closest('.cm-scroller, .markdown-preview-view')?.getBoundingClientRect();
@@ -28,18 +29,21 @@ function position(button: HTMLButtonElement, img: HTMLImageElement) {
 	const top = Math.max(rect.top, pane?.top ?? 0);
 	const bottom = Math.min(rect.bottom, pane?.bottom ?? win.innerHeight);
 	if (right <= rect.left || bottom <= top) return false;
+	const width = hasCopy ? 60 : 32;
+	const height = 32;
 	// 缩略图旁边放置入口，避免遮住图片自身的链接。
-	const small = rect.width < 56 || rect.height < 28;
-	let left = small ? right : right - 34;
-	if (small && left + 28 > (pane?.right ?? win.innerWidth)) left = rect.left - 28;
-	const y = Math.max(top, Math.min(top + 6, bottom - 28));
-	for (const control of img.ownerDocument.elementsFromPoint(left + 14, y + 14)) {
+	const small = rect.width < width + 24 || rect.height < height;
+	let left = small ? right + 4 : right - width - 6;
+	if (small && left + width > (pane?.right ?? win.innerWidth)) left = rect.left - width - 4;
+	const y = Math.max(top, Math.min(top + 6, bottom - height));
+	for (const control of img.ownerDocument.elementsFromPoint(left + width - 14, y + height / 2)) {
+		if (bar.contains(control)) continue;
 		const action = control.closest('button, .clickable-icon, .edit-block-button');
-		if (action && action !== button) left = Math.min(left, action.getBoundingClientRect().left - 32);
+		if (action) left = Math.min(left, action.getBoundingClientRect().left - width - 4);
 	}
 	if (left < 0 || (!small && left < rect.left)) return false;
-	button.style.left = left + 'px';
-	button.style.top = y + 'px';
+	bar.style.left = left + 'px';
+	bar.style.top = y + 'px';
 	return true;
 }
 
@@ -54,7 +58,8 @@ export function bindImages(
 
 class ImageTrigger {
 	private events = new AbortController();
-	private button: HTMLButtonElement;
+	private bar: HTMLDivElement;
+	private copyButton: HTMLButtonElement;
 	private current?: HTMLImageElement;
 	private release?: ReturnType<Hold>;
 	private close?: () => void;
@@ -65,17 +70,33 @@ class ImageTrigger {
 		private options: Options,
 		private hold: (img: HTMLImageElement) => ReturnType<Hold> | undefined,
 	) {
-		const button = doc.createElement('button');
-		this.button = button;
-		button.className = 'calloutmanager-image-trigger clickable-icon';
-		button.title = '放大查看';
-		button.setAttribute('aria-label', button.title);
-		button.hidden = true;
-		setIcon(button, 'zoom-in');
-		doc.body.append(button);
-		button.onpointerdown = (e) => e.preventDefault();
-		button.onclick = (e) => this.open(e, this.current);
+		const bar = doc.createElement('div');
+		bar.className = 'calloutmanager-image-trigger';
+		bar.hidden = true;
+		bar.onpointerdown = (e) => e.preventDefault();
+
+		const copyButton = this.createActionButton('cmiv-trigger-copy', 'copy', '复制图片链接');
+		copyButton.hidden = true;
+		copyButton.onclick = (e) => this.copy(e);
+
+		const zoomButton = this.createActionButton('cmiv-trigger-zoom', 'zoom-in', '放大查看');
+		zoomButton.onclick = (e) => this.open(e, this.current);
+
+		bar.append(copyButton, zoomButton);
+		doc.body.append(bar);
+		this.bar = bar;
+		this.copyButton = copyButton;
 		this.listen();
+	}
+
+	private createActionButton(cls: string, icon: string, label: string) {
+		const button = this.doc.createElement('button');
+		button.type = 'button';
+		button.className = `${cls} clickable-icon`;
+		button.title = label;
+		button.setAttribute('aria-label', label);
+		setIcon(button, icon);
+		return button;
 	}
 
 	private listen() {
@@ -94,7 +115,7 @@ class ImageTrigger {
 			(e) => {
 				if (!this.current || this.close) return;
 				const next = e.relatedTarget as Node | null;
-				if (next !== this.current && !this.button.contains(next)) this.hide(next);
+				if (next !== this.current && !this.bar.contains(next)) this.hide(next);
 			},
 			capture,
 		);
@@ -107,6 +128,15 @@ class ImageTrigger {
 			},
 			{ signal: this.events.signal },
 		);
+	}
+
+	private copy(e: MouseEvent) {
+		e.preventDefault();
+		e.stopPropagation();
+		if (!this.current) return;
+		void copyImageMarkdown(this.current, this.copyButton, () => {
+			new Notice('已复制图片链接', 1500);
+		});
 	}
 
 	private clickImage = (e: MouseEvent) => {
@@ -122,22 +152,25 @@ class ImageTrigger {
 		e.preventDefault();
 		e.stopPropagation();
 		this.track(img);
-		this.button.hidden = true;
+		this.bar.hidden = true;
 		this.close = openViewer(img, this.hide);
 	}
 
 	private show = (e: Event) => {
 		const img = e.target as HTMLImageElement;
 		if (this.close || img?.tagName !== 'IMG' || this.current === img || !eligible(img, this.options)) return;
-		if (!position(this.button, img)) return;
+		const hasCopy = Boolean(externalImageUrl(img));
+		this.copyButton.hidden = !hasCopy;
+		if (!position(this.bar, img, hasCopy)) return;
 		this.track(img);
-		this.button.hidden = false;
+		this.bar.hidden = false;
 	};
 
 	private track(img: HTMLImageElement) {
 		if (this.current === img) return;
 		this.hide(img);
 		this.current = img;
+		this.copyButton.hidden = !externalImageUrl(img);
 		this.release = this.hold(img);
 		this.observer.observe(img);
 	}
@@ -148,14 +181,15 @@ class ImageTrigger {
 		if (!img.isConnected || !img.offsetWidth) {
 			if (this.close) this.close();
 			else this.hide(null);
-		} else if (!this.close && !position(this.button, img)) {
+		} else if (!this.close && !position(this.bar, img, !this.copyButton.hidden)) {
 			this.hide(img.closest('.callout:hover'));
 		}
 	};
 
 	private hide = (target: Node | null) => {
 		this.observer.disconnect();
-		this.button.hidden = true;
+		this.bar.hidden = true;
+		resetCopyButton(this.copyButton);
 		this.current = undefined;
 		this.release?.(target);
 		this.release = undefined;
@@ -166,25 +200,41 @@ class ImageTrigger {
 		this.events.abort();
 		this.close?.();
 		this.hide(null);
-		this.button.remove();
+		this.bar.remove();
 	}
 }
 
 declare const STYLES: `
-	button.calloutmanager-image-trigger {
+	div.calloutmanager-image-trigger {
 		position: fixed;
 		z-index: var(--layer-popover);
-		width: 28px;
-		height: 28px;
-		padding: 0;
+		box-sizing: border-box;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
 		background: var(--background-primary);
-		color: var(--icon-color);
+		border: 1px solid var(--background-modifier-border);
 		box-shadow: var(--shadow-s);
-		border-radius: var(--radius-s);
-		--icon-size: 16px;
-		&:not([hidden]) { display: flex; align-items: center; justify-content: center; }
+		border-radius: var(--radius-m);
+		&:not([hidden]) { display: flex; }
 		&[hidden] { display: none; }
-		&:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+		> button {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 26px;
+			height: 26px;
+			padding: 0;
+			margin: 0;
+			background: transparent;
+			color: var(--icon-color);
+			border-radius: var(--radius-s);
+			box-shadow: none;
+			--icon-size: 15px;
+			&:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+			&[hidden] { display: none; }
+			&.is-copied { color: var(--color-green); }
+		}
 		@media (prefers-reduced-motion: no-preference) { animation: cmiv-show 120ms ease-out; }
 	}
 `;
