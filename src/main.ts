@@ -21,6 +21,7 @@ import { bindHover } from './hover';
 import { bindImages } from './image-trigger';
 import { ManageCalloutsPane } from './panes/manage-callouts-pane';
 import { ManagePluginPane } from './panes/manage-plugin-pane';
+import { bindReadingSync } from './reading-sync';
 import Settings, { defaultSettings, migrateSettings } from './settings';
 
 export default class CalloutManagerPlugin extends Plugin {
@@ -40,6 +41,7 @@ export default class CalloutManagerPlugin extends Plugin {
 
 	private hoverBindings = new Map<Document, ReturnType<typeof bindHover>>();
 	private imageBindings = new Map<Document, () => void>();
+	private readingSyncBindings = new Map<Document, ReturnType<typeof bindReadingSync>>();
 
 	public settingTab!: UISettingTab;
 
@@ -130,6 +132,7 @@ export default class CalloutManagerPlugin extends Plugin {
 				this.register(() => {
 					this.clearBindings(this.imageBindings);
 					this.clearBindings(this.hoverBindings);
+					this.clearBindings(this.readingSyncBindings);
 				});
 			});
 
@@ -190,9 +193,14 @@ export default class CalloutManagerPlugin extends Plugin {
 		const docs = getAllDocuments(this.app);
 		this.clearBindings(this.imageBindings, docs);
 		this.clearBindings(this.hoverBindings, docs);
+		this.clearBindings(this.readingSyncBindings, docs);
 		for (const doc of docs) {
+			if (!this.readingSyncBindings.has(doc)) {
+				this.readingSyncBindings.set(doc, bindReadingSync(this.app, doc));
+			}
 			if (this.settings.hover.enabled && !this.hoverBindings.has(doc)) {
-				this.hoverBindings.set(doc, bindHover(doc, this.settings.hover));
+				const sync = (block: HTMLElement) => this.readingSyncBindings.get(doc)?.sync(block);
+				this.hoverBindings.set(doc, bindHover(doc, this.settings.hover, sync));
 			}
 			if (!Platform.isMobile && this.settings.images.enabled && !this.imageBindings.has(doc)) {
 				const hold = (img: HTMLImageElement) => this.hoverBindings.get(doc)?.hold(img);

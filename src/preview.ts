@@ -71,6 +71,39 @@ function measureBox(el: HTMLElement, win: Window): BoxMetrics | null {
 	};
 }
 
+function clampBoxToViewport(
+	box: BoxMetrics,
+	block: HTMLElement,
+	content: HTMLElement,
+): { box: BoxMetrics; clamped: boolean } | null {
+	const scroller = block.closest<HTMLElement>('.cm-scroller, .markdown-preview-view');
+	if (!scroller) return { box, clamped: false };
+	const scrollerRect = scroller.getBoundingClientRect();
+	const contentRect = content.getBoundingClientRect();
+	if (
+		!Number.isFinite(scrollerRect.bottom) ||
+		!Number.isFinite(scrollerRect.top) ||
+		!Number.isFinite(contentRect.top) ||
+		scrollerRect.bottom <= scrollerRect.top
+	) {
+		return { box, clamped: false };
+	}
+
+	const available = scrollerRect.bottom - contentRect.top;
+	if (available <= 0) return null;
+	if (box.totalHeight <= available) return { box, clamped: false };
+
+	const height = Math.max(0, Number((box.height - (box.totalHeight - available)).toFixed(3)));
+	return {
+		box: {
+			...box,
+			height,
+			totalHeight: available,
+		},
+		clamped: true,
+	};
+}
+
 function buildFrames(box: BoxMetrics, closing: boolean): Keyframe[] {
 	const collapsed: Keyframe = {
 		height: '0px',
@@ -112,6 +145,7 @@ export class Preview {
 		private content: HTMLElement,
 		private options: Options,
 		private remove: () => void,
+		private onLayoutChange?: (block: HTMLElement) => void,
 	) {
 		this.display = this.content.style.display;
 		this.arrow = this.block.querySelector(':scope > .callout-title .callout-fold.is-collapsed');
@@ -155,14 +189,17 @@ export class Preview {
 		this.timer = setTimeout(() => this.animate(true), this.options.closeDelay);
 	}
 
-	restore() {
+	restore(sync = true) {
 		clearTimeout(this.timer);
 		this.stopAnimation();
+		let collapsed = false;
 		if (this.block.classList.contains('is-collapsed')) {
 			this.content.style.display = this.display;
 			this.setArrow(true);
+			collapsed = true;
 		}
 		this.remove();
+		if (sync && collapsed) this.onLayoutChange?.(this.block);
 	}
 
 	private setArrow(collapsed: boolean) {
@@ -238,9 +275,10 @@ export class Preview {
 		if (!scroller) return false;
 		const bottom = this.block.getBoundingClientRect().bottom;
 		if (bottom > scroller.getBoundingClientRect().top) return false;
-		this.restore();
+		this.restore(false);
 		const shift = this.block.getBoundingClientRect().bottom - bottom;
 		scroller.scrollTop += shift;
+		this.onLayoutChange?.(this.block);
 		return true;
 	}
 
@@ -285,16 +323,23 @@ export class Preview {
 			return;
 		}
 
-		const box = measureBox(this.content, win);
-		if (!box) {
+		const rawBox = measureBox(this.content, win);
+		if (!rawBox) {
 			if (closing) this.restore();
 			return;
 		}
+		const target = clampBoxToViewport(rawBox, this.block, this.content);
+		if (!target) {
+			if (closing) this.restore();
+			return;
+		}
+		const { box, clamped } = target;
 
 		if (closing) {
 			this.setArrow(true);
 			this.applyTempStyles(box);
 			this.startAnimation(box, true);
+			if (clamped) this.onLayoutChange?.(this.block);
 			return;
 		}
 

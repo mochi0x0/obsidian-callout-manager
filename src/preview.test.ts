@@ -80,6 +80,8 @@ interface SetupConfig {
 	contain?: string;
 	reducedMotion?: boolean;
 	scrollerTop?: number;
+	scrollerBottom?: number;
+	contentTop?: number;
 	blockBottom?: number;
 	blockBottomAfterRestore?: number;
 	scrollerScrollTop?: number;
@@ -137,7 +139,10 @@ function createHarness(config: SetupConfig = {}) {
 	let currentBottom = config.blockBottom ?? 100;
 	const scroller = {
 		scrollTop: config.scrollerScrollTop ?? 200,
-		getBoundingClientRect: () => ({ top: config.scrollerTop ?? 0 }),
+		getBoundingClientRect: () => ({
+			top: config.scrollerTop ?? 0,
+			...(config.scrollerBottom != null ? { bottom: config.scrollerBottom } : {}),
+		}),
 	} as unknown as HTMLElement;
 
 	const block = {
@@ -157,7 +162,10 @@ function createHarness(config: SetupConfig = {}) {
 	const content = {
 		style: contentStyle,
 		offsetHeight: config.offsetHeight ?? 160,
-		getBoundingClientRect: () => ({ height: config.rectHeight ?? config.offsetHeight ?? 160 }),
+		getBoundingClientRect: () => ({
+			height: config.rectHeight ?? config.offsetHeight ?? 160,
+			...(config.contentTop != null ? { top: config.contentTop } : {}),
+		}),
 		animate: jest.fn((frames: Keyframe[], options: KeyframeAnimationOptions) => {
 			const anim: MockAnimation = {
 				onfinish: null,
@@ -496,5 +504,122 @@ describe('Preview 动画与生命周期', () => {
 		expect(h.scroller.scrollTop).toBe(260);
 		expect(h.contentStyle.display).toBe('none');
 		expect(h.remove).toHaveBeenCalledTimes(1);
+	});
+
+	test('超长 Callout 展开与收起按视口可见高度截断动画，并在截断收起首帧及结束时同步布局', () => {
+		const h = createHarness({
+			display: 'none',
+			offsetHeight: 4000,
+			boxSizing: 'border-box',
+			scrollerTop: 0,
+			scrollerBottom: 800,
+			contentTop: 300,
+		});
+		const onLayoutChange = jest.fn();
+		const preview = new Preview(
+			h.block,
+			h.content,
+			makeOptions({ duration: 200, closeDelay: 50 }),
+			h.remove,
+			onLayoutChange,
+		);
+
+		// 展开动画截断至 500px（800 - 300），不白跑视口外 3500px
+		h.flushRaf();
+		expect(h.animations).toHaveLength(1);
+		expect(h.animations[0].frames[2].height).toBe('500px');
+		expect(onLayoutChange).not.toHaveBeenCalled();
+		h.animations[0].anim.finish();
+
+		// 收起动画同样截断为 500px -> 0px，并在动画启动时立刻同步一次虚拟视图
+		preview.leave();
+		jest.advanceTimersByTime(50);
+		expect(h.animations).toHaveLength(2);
+		expect(h.animations[1].frames[0].height).toBe('500px');
+		expect(h.animations[1].frames[2].height).toBe('0px');
+		expect(onLayoutChange).toHaveBeenCalledTimes(1);
+		expect(onLayoutChange).toHaveBeenCalledWith(h.block);
+
+		// 收起动画结束后恢复 display: none，并再同步一次最终高度
+		h.animations[1].anim.finish();
+		expect(h.contentStyle.display).toBe('none');
+		expect(onLayoutChange).toHaveBeenCalledTimes(2);
+		expect(h.remove).toHaveBeenCalledTimes(1);
+	});
+
+	test('content-box 超长截断会正确扣除垂直 padding 与 border', () => {
+		const h = createHarness({
+			display: 'none',
+			offsetHeight: 3000,
+			boxSizing: 'content-box',
+			paddingTop: '8px',
+			paddingBottom: '12px',
+			borderTopWidth: '1px',
+			borderBottomWidth: '2px',
+			scrollerTop: 0,
+			scrollerBottom: 700,
+			contentTop: 200,
+		});
+		new Preview(h.block, h.content, makeOptions({ duration: 200 }), h.remove);
+		h.flushRaf();
+		// 可见总高 500px，扣除 8+12+1+2 = 23px -> 477px
+		expect(h.animations[0].frames[2].height).toBe('477px');
+	});
+
+	test('内容起点已在视口底部之外时直接跳过收起动画并同步布局', () => {
+		const h = createHarness({
+			display: 'none',
+			offsetHeight: 2000,
+			scrollerTop: 0,
+			scrollerBottom: 600,
+			contentTop: 620,
+		});
+		const onLayoutChange = jest.fn();
+		const preview = new Preview(
+			h.block,
+			h.content,
+			makeOptions({ duration: 200, closeDelay: 20 }),
+			h.remove,
+			onLayoutChange,
+		);
+		expect(h.animations).toHaveLength(0);
+		expect(h.contentStyle.display).toBe('block');
+
+		preview.leave();
+		jest.advanceTimersByTime(20);
+		expect(h.animations).toHaveLength(0);
+		expect(h.contentStyle.display).toBe('none');
+		expect(onLayoutChange).toHaveBeenCalledTimes(1);
+		expect(h.remove).toHaveBeenCalledTimes(1);
+	});
+
+	test('closeAboveViewport 先修正 scrollTop 再触发同步，restore(false) 跳过同步', () => {
+		const scrollTopAtSync: number[] = [];
+		const h1 = createHarness({
+			scrollerTop: 100,
+			blockBottom: 50,
+			blockBottomAfterRestore: 10,
+			scrollerScrollTop: 300,
+		});
+		const p1 = new Preview(
+			h1.block,
+			h1.content,
+			makeOptions({ closeDelay: 30 }),
+			h1.remove,
+			() => scrollTopAtSync.push(h1.scroller.scrollTop),
+		);
+		h1.flushRaf();
+		h1.animations[0].anim.finish();
+		p1.leave();
+		jest.advanceTimersByTime(30);
+		expect(scrollTopAtSync).toEqual([260]);
+
+		const h2 = createHarness({ offsetHeight: 160 });
+		const sync2 = jest.fn();
+		const p2 = new Preview(h2.block, h2.content, makeOptions(), h2.remove, sync2);
+		h2.flushRaf();
+		h2.animations[0].anim.finish();
+		p2.restore(false);
+		expect(sync2).not.toHaveBeenCalled();
 	});
 });

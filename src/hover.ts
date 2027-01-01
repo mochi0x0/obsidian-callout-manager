@@ -16,10 +16,14 @@ function titleBlock(target: EventTarget | null) {
 	return (target as Element | null)?.closest?.('.callout-title')?.parentElement;
 }
 
-export function bindHover(root: Document | HTMLElement, options: Options) {
+export function bindHover(
+	root: Document | HTMLElement,
+	options: Options,
+	onLayoutChange?: (block: HTMLElement) => void,
+) {
 	const events = new AbortController();
 	const capture = { capture: true, signal: events.signal };
-	const hover = new Hover(options);
+	const hover = new Hover(options, onLayoutChange);
 	root.addEventListener('pointermove', hover.move as EventListener, capture);
 	root.addEventListener('pointerover', hover.enter as EventListener, capture);
 	root.addEventListener('pointerout', hover.leave as EventListener, capture);
@@ -41,7 +45,10 @@ class Hover {
 	private blocked?: HTMLElement;
 	private timer?: ReturnType<typeof setTimeout>;
 
-	constructor(private options: Options) {}
+	constructor(
+		private options: Options,
+		private onLayoutChange?: (block: HTMLElement) => void,
+	) {}
 
 	hold = (image: HTMLImageElement) => {
 		const parents = Array.from(this.previews).filter(([block]) => block.contains(image));
@@ -74,7 +81,10 @@ class Hover {
 		this.cancel();
 		const content = block.querySelector<HTMLElement>(':scope > .callout-content');
 		if (!content || !block.isConnected || !eligible(block, this.options)) return;
-		this.previews.set(block, new Preview(block, content, this.options, () => this.previews.delete(block)));
+		this.previews.set(
+			block,
+			new Preview(block, content, this.options, () => this.previews.delete(block), this.onLayoutChange),
+		);
 	}
 
 	enter = (event: PointerEvent) => {
@@ -99,7 +109,7 @@ class Hover {
 		const block = titleBlock(event.target);
 		if (!block || !block.matches('.callout[data-callout-fold="-"]')) return;
 		this.blocked = block;
-		this.previews.get(block)?.restore();
+		this.previews.get(block)?.restore(false);
 	};
 
 	escape = (event: KeyboardEvent) => {
